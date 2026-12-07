@@ -21,6 +21,7 @@ export function escucharCompendio(codigo, cb, cbError) {
     (snap) => {
       cache = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
       cb(cache);
+      document.dispatchEvent(new Event("vtt:compendio"));
     },
     cbError
   );

@@ -109,6 +109,7 @@ prueba("puedeTirar: reglas de tiradas", () => {
   assert.equal(puedeTirar({ ...t, infinitas: true }, { esLM: true, uid: "lm", duenoActual: "u2" }), true);
   assert.equal(puedeTirar({ ...t, infinitas: true }, { esLM: false, uid: "u1", duenoActual: "u2" }), false);
   assert.equal(puedeTirar(t, { esLM: true, uid: "lm", duenoActual: "lm" }), true);
+  assert.equal(puedeTirar({ ...t, tiradasRestantes:0 }, { esLM:true, uid:"lm", duenoActual:"lm" }),false);
 });
 
 prueba("sincronizar: sin cambios devuelve null", () => {

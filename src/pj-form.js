@@ -4,6 +4,9 @@ import { estado } from "./state.js";
 import { crearPersonaje } from "./characters.js";
 import { sortearPersonaje } from "./sorteo.js";
 
+import { nombreRaza } from "./ficha-logica.js";
+import { entradasDe } from "./compendio.js";
+
 const TEXTO_VACIO = "Sin sortear: la raza y las habilidades quedarán vacías.";
 let sorteo = null;
 
@@ -18,7 +21,7 @@ function ponerStats(s) {
 
 function textoResumen(s) {
   const habs = s.habilidades.map((x) => x.nombre).join(", ") || "—";
-  return `Raza: ${s.raza?.nombre ?? "—"} · Habilidades (${s.habilidadesMax}): ${habs} · Aparece en: ${s.spawn ?? "—"}`;
+  return `Raza: ${nombreRaza(s.raza)} · Habilidades (${s.habilidadesMax}): ${habs} · Aparece en: ${s.spawn ?? "—"}`;
 }
 
 export function iniciarFormPj() {
@@ -26,6 +29,22 @@ export function iniciarFormPj() {
   const btnNuevo = $("#btn-nuevo-pj");
   const btnCancelar = $("#btn-cancelar-pj");
 
+  const razaManual = h("select", { "aria-label": "Raza manual" });
+  const subManual = h("select", { "aria-label": "Subraza manual" });
+  function opcionesRaza() {
+    const id = razaManual.value, sub = subManual.value;
+    const razas = entradasDe("razas");
+    razaManual.replaceChildren(new Option("Usar raza del sorteo", ""), ...razas.map(r => new Option(r.nombre, r.id)));
+    if (razas.some(r => r.id === id)) razaManual.value = id;
+    const opciones = razas.find(r => r.id === razaManual.value)?.subOpciones ?? [];
+    subManual.replaceChildren(new Option("Sin subraza", ""), ...opciones.map(x => new Option(x, x)));
+    if (opciones.includes(sub)) subManual.value = sub;
+    subManual.hidden = !opciones.length;
+  }
+  razaManual.onchange = () => { subManual.value = ""; opcionesRaza(); };
+  document.addEventListener("vtt:compendio", opcionesRaza);
+  form.append(h("label", {}, "Raza manual (opcional)", razaManual), subManual);
+  opcionesRaza();
   const resumen = h("p", { class: "ayuda", id: "pj-resumen" }, TEXTO_VACIO);
   const btnSortear = h("button", { type: "button", class: "btn chico primario", id: "btn-sortear-pj" },
     "🎲 Sortear dados y ruletas");
@@ -35,11 +54,14 @@ export function iniciarFormPj() {
 
   function cerrar() {
     form.reset();
+    opcionesRaza();
     form.hidden = true;
     btnNuevo.hidden = !estado.esLoremaster;
     sorteo = null;
     resumen.textContent = TEXTO_VACIO;
   }
+
+  document.addEventListener("vtt:salir", cerrar);
 
   btnNuevo.addEventListener("click", () => {
     if (!estado.esLoremaster) return;
@@ -52,9 +74,12 @@ export function iniciarFormPj() {
   btnSortear.addEventListener("click", async () => {
     const nombre = $("#pj-nombre").value.trim();
     if (!nombre) return toast("Escribe primero el nombre del personaje.", "error");
+    const codigo = estado.codigo;
     btnSortear.disabled = true;
     try {
-      sorteo = await sortearPersonaje(nombre);
+      const resultado = await sortearPersonaje(nombre);
+      if (estado.codigo !== codigo) return;
+      sorteo = resultado;
       ponerStats(sorteo.stats);
       resumen.textContent = textoResumen(sorteo);
       if (!sorteo.raza) toast("No hay razas en la base de datos (☰ Datos).", "error");
@@ -77,7 +102,7 @@ export function iniciarFormPj() {
         magia: leerNumero("#pj-magia"),
         encanto: leerNumero("#pj-encanto")
       },
-      raza: sorteo?.raza ?? null,
+      raza: razaManual.value ? { origenId: razaManual.value, nombre: razaManual.selectedOptions[0].text, subraza: subManual.value } : sorteo?.raza ?? null,
       habilidades: sorteo?.habilidades ?? [],
       habilidadesMax: sorteo?.habilidadesMax ?? 1
     };

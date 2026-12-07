@@ -57,6 +57,9 @@ export function desconectarRuleta() {
   if (desuscribir) desuscribir();
   desuscribir = null;
   codigo = null;
+  cancelAnimationFrame(rafId); clearInterval(cicloTimer); clearTimeout(finTimer); clearTimeout(cerrarTimer);
+  if (overlay) overlay.hidden = true;
+  liberarPendientes(null);
 }
 
 function idNuevo() {
@@ -190,6 +193,11 @@ function animarRuleta(data) {
   const n = data.opciones.length;
   if (!n) return terminar(data, "");
 
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    rotActual = rotacionFinal(n,data.resultado,0,0);
+    dibujarRueda(data.opciones,rotActual);
+    return terminar(data,"Resultado: "+data.opciones[data.resultado]);
+  }
   const desde = rotActual % DOS_PI;
   const hasta = rotacionFinal(n, data.resultado, desde, 5, (Math.random() - 0.5) * 0.6);
   const t0 = performance.now();
@@ -231,5 +239,5 @@ function animarDados(data) {
       ? data.etiquetas.map((e, i) => `${e} ${data.valores[i]}`).join(" · ")
       : data.valores.join(" · ");
     terminar(data, texto);
-  }, DURACION_DADOS);
+  }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : DURACION_DADOS);
 }

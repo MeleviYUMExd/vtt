@@ -6,6 +6,9 @@ import {
 } from "./characters.js";
 import { h, toast, traducirError } from "./utils.js";
 
+import { abrirEditor } from "./editor-ficha.js";
+import { inventarioActual, nombreRaza, nombreHabilidad } from "./ficha-logica.js";
+
 const TOPE = 15;
 
 function fila(etiqueta, valor) {
@@ -71,8 +74,7 @@ function filasHabilidades(p) {
   const filas = [];
   for (let i = 0; i < total; i++) {
     const hab = lista[i];
-    const nivel = hab && hab.nivelActual > 0 ? ` (nivel ${hab.nivelActual})` : "";
-    filas.push(fila(`Habilidad ${i + 1}`, hab ? `${hab.nombre || "—"}${nivel}` : "—"));
+    filas.push(fila(`Habilidad ${i + 1}`, nombreHabilidad(hab)));
   }
   return filas;
 }
@@ -100,25 +102,34 @@ function crearTarjeta(p) {
   const clases = ["tarjeta", muerto ? "muerta" : "", mia ? "mia" : "", turno ? "turno" : ""].filter(Boolean).join(" ");
   const eraDe = p.meta?.duenoAnterior ? ` (era de ${nombreDe(p.meta.duenoAnterior)})` : "";
 
-  return h("li", { class: clases },
+  const permiteBorrar = estado.esLoremaster || p.meta?.duenoUid === estado.uid;
+  return h("li", { class: clases, tabindex: 0, "data-ficha": p.id,
+    onclick: ev => { if (!ev.target.closest("button,select,input")) ev.currentTarget.focus(); },
+    onkeydown: ev => {
+      if (ev.key === "Delete" && ev.target === ev.currentTarget && permiteBorrar && !ev.repeat) {
+        ev.preventDefault(); borrar(p);
+      }
+    } },
     h("strong", {}, p.nombre),
     filaFlechas("Vida", p, "vidaActual", p.vidaActual, TOPE),
     filaFlechas("Fuerza", p, "stats.fuerza", p.stats.fuerza, TOPE),
     filaFlechas("Magia", p, "magiaActual", p.magiaActual, TOPE),
     filaFlechas("Encanto", p, "stats.encanto", p.stats.encanto, TOPE),
-    fila("Raza", p.raza?.nombre || "—"),
+    fila("Raza", nombreRaza(p.raza)),
     h("div", { class: "titulo-seccion" }, "Habilidades"),
     filaFlechas("Base", p, "habilidadesMax", p.habilidadesMax ?? 1, 3),
     filaFlechas("Extra", p, "habilidadesExtra", p.habilidadesExtra ?? 0, 2),
     ...filasHabilidades(p),
+    fila("Inventario", inventarioActual(p.inventario).map(o => o.nombre + " ×" + o.cantidad).join(", ") || "Vacío"),
     muerto ? null : filaDueno(p),
     muerto ? h("em", {}, `Muerto${eraDe}`) : null,
     estado.esLoremaster
       ? h("div", { class: "acciones" },
+          h("button", { class: "btn chico primario", onclick: () => abrirEditor(p.id) }, "Editar personaje"),
           h("button", { class: "btn chico", onclick: () => renombrar(p) }, "Renombrar"),
           h("button", { class: "btn chico", onclick: () => alternarMuerte(p) }, muerto ? "Revivir" : "Marcar muerto"),
           h("button", { class: "btn chico peligro", onclick: () => borrar(p) }, "Borrar"))
-      : null
+      : permiteBorrar ? h("button", {class:"btn chico peligro", onclick: () => borrar(p)}, "Borrar personaje") : null
   );
 }
 
@@ -127,5 +138,7 @@ export function pintarPersonajes(lista, contenedor) {
     contenedor.replaceChildren(h("li", { class: "vacio" }, "Aún no hay personajes"));
     return;
   }
+  const foco = document.activeElement?.dataset.ficha;
   contenedor.replaceChildren(...lista.map(crearTarjeta));
+  if (foco) Array.from(contenedor.children).find(el => el.dataset.ficha === foco)?.focus({preventScroll:true});
 }

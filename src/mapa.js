@@ -84,7 +84,20 @@ function obtenerImagen(url) {
   return e;
 }
 
+export function tokenSeleccionado() { return tokens.find(t => t.id === tokenSel); }
+
+export function borrarSeleccion() {
+  const t = tokenSeleccionado();
+  if (!t || !puedeEditarToken(t)) return toast("Selecciona un token que puedas borrar.", "error");
+  if (confirm("¿Borrar el token «" + t.nombre + "» del mapa?")) alBorrarToken?.(t.id);
+}
+
+export function descartarArrastre(id) {
+  if (tokenLocal?.id === id) { tokenLocal = null; sucio = true; }
+}
+
 export function ponerTokens(lista) {
+  if (!lista.some(t => t.id === tokenLocal?.id)) tokenLocal = null;
   tokens = lista;
   if (tokenLocal) {
     const remoto = lista.find((t) => t.id === tokenLocal.id);
@@ -352,7 +365,23 @@ export function iniciarMapa() {
   lienzoPaisajeNoche = crearLienzoPaisaje("Noche");
   new ResizeObserver(ajustarTamano).observe(canvas);
 
+  const contactos = new Map();
+  let pellizco = null;
+  function gesto() {
+    const [a,b] = Array.from(contactos.values());
+    const r = canvas.getBoundingClientRect();
+    return { x:(a.x+b.x)/2-r.left, y:(a.y+b.y)/2-r.top, distancia:Math.hypot(a.x-b.x,a.y-b.y) };
+  }
   canvas.addEventListener("pointerdown", (ev) => {
+    canvas.focus({preventScroll:true});
+    contactos.set(ev.pointerId, {x:ev.clientX,y:ev.clientY});
+    if (contactos.size >= 2) {
+      if (accion?.tipo === "mover" || accion?.tipo === "esquina") fondoRect = accion.inicial;
+      accion = null; tokenLocal = null; sucio = true;
+      pellizco = gesto();
+      canvas.setPointerCapture(ev.pointerId);
+      return;
+    }
     const p = puntoMundo(ev);
     accion = { tipo: "camara", cambio: false };
     ultimo = { x: ev.clientX, y: ev.clientY };
@@ -395,6 +424,16 @@ export function iniciarMapa() {
     canvas.setPointerCapture(ev.pointerId);
   });
   canvas.addEventListener("pointermove", (ev) => {
+    if (!contactos.has(ev.pointerId)) return;
+    contactos.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    if (pellizco && contactos.size >= 2) {
+      const g = gesto();
+      if (pellizco.distancia > 0 && g.distancia > 0) zoomEnPunto(cam, pellizco.x, pellizco.y, g.distancia / pellizco.distancia);
+      mover(cam, g.x - pellizco.x, g.y - pellizco.y);
+      limitarCamaraAlMapa(cam, ancho, alto, LIMITES_MAPA);
+      pellizco = g; sucio = true; movimientoUsuario = true;
+      return;
+    }
     if (!accion) return;
 
     if (accion.tipo === "tokenMover") {
@@ -427,6 +466,12 @@ export function iniciarMapa() {
     sucio = true;
   });
   const soltar = (ev) => {
+    contactos.delete(ev.pointerId);
+    if (pellizco) { if (contactos.size < 2) pellizco = null; accion = null; return; }
+    if (ev.type === "pointercancel") {
+      if (accion?.tipo === "mover" || accion?.tipo === "esquina") fondoRect = accion.inicial;
+      accion = null; tokenLocal = null; sucio = true; return;
+    }
     if (accion && accion.tipo.startsWith("token") && accion.cambio && tokenLocal && alSoltarToken) {
       alSoltarToken(tokenLocal.id, { x: tokenLocal.x, y: tokenLocal.y, tam: tokenLocal.tam });
     }
@@ -446,7 +491,7 @@ export function iniciarMapa() {
     }
   });
 
-  window.addEventListener("keydown", (ev) => {
+  canvas.addEventListener("keydown", (ev) => {
     const escribiendo = ["INPUT", "TEXTAREA"].includes(ev.target.tagName);
     if (escribiendo) return;
     if (ev.key === "Escape") {
@@ -455,10 +500,8 @@ export function iniciarMapa() {
       sucio = true;
     }
     if (ev.key === "Delete" && tokenSel) {
-      const t = tokens.find((x) => x.id === tokenSel);
-      if (t && soyLM && alBorrarToken) alBorrarToken(tokenSel);
-      tokenSel = null;
-      sucio = true;
+      ev.preventDefault();
+      if (!ev.repeat) borrarSeleccion();
     }
   });
 

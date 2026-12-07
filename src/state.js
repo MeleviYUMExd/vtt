@@ -6,6 +6,8 @@ export const estado = {
   esLoremaster: false,
   jugadores: [],
   personajes: [],
+  configSala: null,
+  personajesListos: false,
   turnos: null,        // documento salas/{codigo}/turnos/estado
   desuscribir: []      // funciones para cortar listeners
 };
@@ -22,6 +24,8 @@ export function reiniciarSala() {
   estado.esLoremaster = false;
   estado.jugadores = [];
   estado.personajes = [];
+  estado.personajesListos = false;
+  estado.configSala = null;
   estado.turnos = null;
 }
 

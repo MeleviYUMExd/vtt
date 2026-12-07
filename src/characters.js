@@ -1,4 +1,6 @@
-import { db, doc, collection, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp } from "./firebase.js";
+import { db, doc, collection, setDoc, runTransaction, updateDoc, deleteDoc, onSnapshot, serverTimestamp } from "./firebase.js";
+
+import { aplicarFicha, inventarioActual } from "./ficha-logica.js";
 
 // Las 4 estadísticas esenciales de todo personaje.
 const STATS = ["vida", "fuerza", "magia", "encanto"];
@@ -36,18 +38,13 @@ function limpiarHabilidades(lista, limite) {
   const segura = Array.isArray(lista) ? lista.slice(0, limite) : [];
   return segura.map((h) => ({
     origenId: h?.origenId ?? null,
-    nombre: String(h?.nombre ?? "").trim().slice(0, 30),
+    nombre: String(h?.nombre ?? "").trim().slice(0, 100),
+    ...(h?.variante ? { variante: h.variante } : {}),
+    ...(h?.niveles ? { niveles: h.niveles.slice(0, 10) } : {}),
     nivelActual: entero(h?.nivelActual, 0, 10)
   }));
 }
 
-// Limpia el inventario: máximo 10 objetos, sin nombres vacíos.
-function limpiarInventario(lista) {
-  const segura = Array.isArray(lista) ? lista.slice(0, 10) : [];
-  return segura
-    .map(limpiarReferencia)
-    .filter((r) => r.nombre !== "");
-}
 
 // Junta todo en un único objeto limpio, listo para guardar.
 function limpiarDatos(datos = {}) {
@@ -63,12 +60,12 @@ function limpiarDatos(datos = {}) {
     stats,
     vidaActual: stats.vida,
     magiaActual: stats.magia,
-    raza: limpiarReferencia(datos.raza),
+    raza: { ...limpiarReferencia(datos.raza), nombre: datos.raza?.nombre ?? "", ...(datos.raza?.subraza ? { subraza: datos.raza.subraza } : {}) },
     spawn: limpiarReferencia(datos.spawn),
     habilidadesMax,
     habilidadesExtra,
     habilidades: limpiarHabilidades(datos.habilidades, habilidadesMax + habilidadesExtra),
-    inventario: limpiarInventario(datos.inventario),
+    inventario: inventarioActual(datos.inventario),
     estado: "vivo"
   };
 }
@@ -91,9 +88,20 @@ export async function crearPersonaje(codigo, datos) {
     meta: { duenoUid: null, creadoEn: serverTimestamp() }
   });
   return ref.id;
-  
+}
 
-  
+export async function cambiarFicha(codigo, id, op) {
+  const ref = doc(db, "salas", codigo, "personajes", id);
+  await runTransaction(db, async (tx) => {
+    const pj = await tx.get(ref);
+    if (!pj.exists()) throw new Error("Este personaje ya no existe.");
+    let entrada;
+    if (op.entradaId) {
+      const e = await tx.get(doc(db, "salas", codigo, "compendio", op.entradaId));
+      if (e.exists()) entrada = { ...e.data(), id: e.id };
+    }
+    tx.update(ref, aplicarFicha(pj.data(), op, entrada));
+  });
 }
 
 export function borrarPersonaje(codigo, id) {
@@ -121,9 +129,18 @@ const CAMPOS_AJUSTABLES = {
 export function ajustarCampo(codigo, id, campo, valor) {
   const rango = CAMPOS_AJUSTABLES[campo];
   if (!rango) throw new Error("Campo no permitido.");
-  return updateDoc(doc(db, "salas", codigo, "personajes", id), {
-    [campo]: entero(valor, rango[0], rango[1])
-  });
+  const ref = doc(db,"salas",codigo,"personajes",id);
+  const nuevo = entero(valor,rango[0],rango[1]);
+  if (campo === "habilidadesMax" || campo === "habilidadesExtra") {
+    return runTransaction(db,async tx=>{
+      const p=(await tx.get(ref)).data();
+      if (!p) throw new Error("El personaje ya no existe.");
+      const capacidad = nuevo + (campo === "habilidadesMax" ? p.habilidadesExtra : p.habilidadesMax);
+      if (capacidad < p.habilidades.length) throw new Error("Quita primero una habilidad de las ranuras ocupadas.");
+      tx.update(ref,{[campo]:nuevo});
+    });
+  }
+  return updateDoc(ref,{[campo]:nuevo});
 }
 
 export function actualizarPersonaje(codigo, id, datos) {

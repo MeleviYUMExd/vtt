@@ -191,3 +191,39 @@ input:focus,textarea:focus,select:focus{border-color:var(--resalte);outline:none
 @media (max-width:800px){
   .lateral{border-left:0;border-top:6px solid #2f1b0c}
 }
+
+/* Edición durante la partida: los controles se mantienen fuera de las tarjetas que se repintan. */
+.editor-ficha, dialog.archivos {
+  color:var(--texto); background:#30251f; border:2px solid var(--laton);
+  padding:1rem; width:min(26rem, 94vw); max-height:82vh; overflow:auto;
+}
+.editor-ficha {position:fixed; right:.7rem; bottom:.7rem; z-index:12; box-shadow:0 6px 24px #0009}
+dialog.archivos {margin:auto}
+dialog.archivos:not([open]) {display:none}
+dialog.archivos::backdrop {background:#0009}
+.archivos section {display:grid;gap:.45rem}
+.editor-ficha label,.archivos label {display:grid;gap:.2rem}
+.editor-ficha select,.editor-ficha input,.archivos select,.archivos input {width:100%;min-width:0}
+.estado-archivo {white-space:pre-wrap;font:inherit}
+.tarjeta:focus {outline:3px solid var(--resalte);outline-offset:-4px}
+#mapa:focus-visible {outline:2px solid var(--laton);outline-offset:-3px}
+#mapa {touch-action:none}
+.barra {flex-wrap:wrap}
+#control-dueno {display:flex;align-items:center;gap:.35rem}
+[hidden], #control-dueno[hidden] {display:none!important}
+#vista-juego .acciones {flex-wrap:wrap}
+@media(max-width:800px) {
+  .barra-der {gap:.35rem}
+  .juego:has(.datos-panel:not([hidden])) .editor-ficha {display:none}
+  .editor-ficha {max-height:66dvh;bottom:.3rem;right:.3rem}
+  .tablero {min-height:45vh}
+  .datos-panel {max-height:100%;overflow:auto}
+  .lateral details summary {cursor:pointer}
+}
+
+#btn-vista-movil {display:none}
+@media(max-width:800px) {
+  #btn-vista-movil {display:inline-block}
+  .juego:has(#barra-turnos:not([hidden])) {grid-template-rows:auto auto minmax(48vh,1fr)}
+  .juego:not(.movil-fichas) .lateral,.juego.movil-fichas .tablero {display:none}
+}

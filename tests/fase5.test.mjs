@@ -38,7 +38,7 @@ await prueba("limpiarEntrada valida categoría, nombre y opciones", () => {
   const e = limpiarEntrada({categoria:"habilidades",nombre:" Stand ",descripcion:"d",subOpciones:["Echoes"," echoes ","","Star Platinum"]});
   assert.equal(e.nombre,"Stand");
   assert.deepEqual(e.subOpciones,["Echoes","Star Platinum"]);
-  assert.deepEqual(limpiarEntrada({categoria:"razas",nombre:"Elfo",subOpciones:["a"]}).subOpciones,[]);
+  assert.deepEqual(limpiarEntrada({categoria:"razas",nombre:"Elfo",subOpciones:["a"]}).subOpciones,["a"]);
 });
 
 function fabrica() {

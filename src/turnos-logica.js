@@ -78,7 +78,6 @@ export function avanzar(t, esAfk) {
 export function puedeTirar(t, ctx) {
   if (t === null) return true;
   if (ctx.esLM && t.infinitas) return true;
-  if (ctx.esLM) return ctx.uid === ctx.duenoActual;
   return ctx.uid === ctx.duenoActual && t.tiradasRestantes > 0;
 }
 

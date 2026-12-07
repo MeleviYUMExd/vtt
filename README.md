@@ -1,10 +1,50 @@
-# Mesa de rol (VTT ligero)
+# Mesa de rol
 
-Frontend puro (HTML/CSS/JS ES Modules) + Firebase (Auth anónimo + Firestore) en GitHub Pages.
+Mesa virtual para el Loremaster y sus jugadores. Frontend estático con ES Modules, Firebase Auth anónimo, Firestore y Cloudinary.
 
-## Probar en local
-VS Code → Live Server → "Go Live". Abre `http://127.0.0.1:5500/`.
-Usa una ventana normal (Loremaster) y una de incógnito (jugador).
+## Abrir y probar
 
-## Reglas de Firestore
-Copia `firestore.rules` en Firebase → Firestore → Reglas → Publicar.
+1. Abre en VS Code la carpeta que contiene este archivo e `index.html`. Inicia Live Server.
+2. Abre la dirección local en una ventana normal. Escribe un nombre y un código de cuatro caracteres y crea la sala. Esta ventana será la del Loremaster.
+3. Copia el enlace de invitación y ábrelo en incógnito usando el mismo origen. Entra con otro nombre. Desde la primera ventana, admite al jugador.
+4. La app carga el SDK y las imágenes por Internet. La importación de Excel carga SheetJS únicamente al abrir un XLSX. Conserva la configuración del ZIP original.
+5. Para usar los nuevos permisos publica el contenido completo de `firestore.rules` desde Firebase Console → Firestore Database → Reglas. Guarda una copia de tus reglas publicadas antes del cambio. Publicar el frontend en GitHub Pages y publicar las reglas son dos operaciones independientes.
+
+![Paisaje del tablero y un token de ejemplo](assets/tablero-dia.png)
+
+## Durante la partida
+
+- **Fichas.** Pulsa **Editar personaje**. Puedes dar una ranura extra, crear una habilidad en la base, volver a la ficha, elegir la ranura libre y equipar la habilidad. El selector se actualiza con el compendio. Las variantes se eligen por separado del nivel. Se mantienen 1–3 casillas base y hasta 2 extra.
+- **Inventario.** Elige un objeto de la base y una cantidad. Desde la fila de la ficha puedes consumir una unidad, fijar la cantidad, cambiar el objeto o quitarlo. Diez tipos distintos ocupan las diez casillas. Las unidades de un tipo se apilan.
+- **Razas.** En ☰ Datos → Razas, escribe una subraza por línea. Si sale una raza con opciones se gira la misma ruleta adicional que ya usan las habilidades. El resultado se guarda en la ficha. También puedes escoger raza y subraza manualmente.
+- **Tokens.** El jugador mueve, escala y borra los suyos. El Loremaster elige **Dueño del token** antes de añadirlo o usa **Asignar token seleccionado** para entregar una pieza existente. Selecciona la pieza y pulsa Supr o **Borrar token**. Para borrar el personaje, enfoca su tarjeta y pulsa Supr o su botón **Borrar**. Ambas acciones solicitan confirmación.
+- **Sesión perdida.** Admite la cuenta nueva, selecciónala en **Dueño del token** y pulsa **Reasignar cuenta** junto al nombre anterior. Comprueba los nombres en la confirmación. Se trasladan fichas y piezas y se retira el registro anterior de esa sala. Si se corta la conexión, repite la operación con el mismo destino.
+- **Móvil.** Alterna mapa y fichas con el botón de la cabecera. Dos dedos controlan el zoom sin guardar un movimiento de token.
+- **Cupo.** El Loremaster ajusta las plazas desde **Cupo**. En salas nuevas el valor inicial es ocho, incluyendo al Loremaster. Las personas en pausa conservan su plaza.
+
+## Bases de datos y campañas
+
+**Archivos de la mesa** permite elegir una sola base o todo el compendio. El JSON conserva la estructura completa. El CSV y la primera hoja de XLSX aceptan las columnas `id,categoria,nombre,descripcion,subOpciones,niveles`. Las dos últimas contienen listas JSON de texto, por ejemplo `["Lunar","Del bosque"]`. Las categorías son `razas`, `objetos`, `habilidades` y `spawn`. Usa el botón **Plantilla CSV** para empezar. El ID de la fila se mantiene estable entre exportaciones. La vista previa indica qué filas se crearán, actualizarán o quedarán iguales.
+
+**Exportar partida** incluye participantes históricos, fichas, objetos, niveles, configuración, tokens, compendio, turnos y el historial completo. Hazlo durante una pausa, pues las colecciones se leen por páginas. Las imágenes siguen siendo enlaces externos. Un ZIP del proyecto respalda el código; el JSON respalda los datos de una sala.
+
+**Restaurar partida** está disponible en la portada y en **Archivos de la mesa**. Indica un nombre, elige el JSON y un código nuevo, revisa la vista previa y confirma. Si se interrumpe la carga, repite con el mismo archivo, código, origen y sesión del Loremaster. La sala se abre al terminar. Admite a los jugadores y reasigna los personajes y tokens. Pulsa **Reanudar partida restaurada** al asignar los personajes de la cola. Los participantes históricos quedan en el archivo de la sala y no reciben acceso.
+
+## Verificación
+
+Con Node.js 24 desde la raíz:
+
+```sh
+node --test "tests/*.test.mjs"
+```
+
+En PowerShell también puedes ejecutar los archivos individualmente:
+
+```powershell
+Get-ChildItem tests -Filter *.test.mjs | ForEach-Object {
+    node $_.FullName
+    if ($LASTEXITCODE -ne 0) { throw "Falló $($_.Name)" }
+}
+```
+
+Las pruebas locales cubren lógica de juego, eventos de selección y permisos de la interfaz, CSV y el recorrido de exportación y restauración con un adaptador en memoria. Para validar la instalación de Firebase abre dos sesiones y comprueba que el jugador mueve y borra su token, que la pieza ajena sigue en el mapa, que una habilidad y una cantidad se actualizan en ambas pantallas y que las reglas publicadas corresponden a esta versión.

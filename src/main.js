@@ -1,12 +1,13 @@
 import { asegurarSesion } from "./firebase.js";
 import { escucharPersonajes } from "./characters.js";
+import { cerrarEditor } from "./editor-ficha.js";
 import { pintarPersonajes } from "./cards.js";
 import { iniciarFormPj } from "./pj-form.js";
 import {
   iniciarMapa, ponerFondo, ponerRectFondo, permitirEdicion, alSoltarFondo,
-  ponerTokens, centroVista, configurarUsuario, onTokenSoltado, onTokenBorrado, ponerNoche
+  borrarSeleccion, tokenSeleccionado, descartarArrastre, ponerTokens, centroVista, configurarUsuario, onTokenSoltado, onTokenBorrado, ponerNoche
 } from "./mapa.js";
-import { escucharTokens, crearToken, actualizarToken, borrarToken } from "./tokens.js";
+import { escucharTokens, crearToken, actualizarToken, borrarToken, darToken } from "./tokens.js";
 import { subirImagen, elegirArchivo, PARA_TOKEN, PARA_FONDO } from "./upload.js";
 import {
   escucharTurnos, iniciarTurnos, pintarBarraTurnos, sincronizarCola, avanzarTurno,
@@ -14,13 +15,15 @@ import {
 } from "./turnos.js";
 import { faseDelDia } from "./turnos-logica.js";
 import * as salas from "./rooms.js";
-import { estado, reiniciarSala, cortarListeners, sesion } from "./state.js";
+import { estado, reiniciarSala, sesion } from "./state.js";
 import {
   $, h, toast, traducirError, normalizarCodigo, limpiarNombre, CODIGO_RE, millis
 } from "./utils.js";
 import { iniciarRuleta, conectarRuleta, desconectarRuleta, mostrarTiradaLocal } from "./ruleta.js";
 import { iniciarDatos, conectarDatos, desconectarDatos } from "./datos.js";
 import { agregarRedesLogin } from "./redes.js";
+
+import { abrirArchivos } from "./archivos-ui.js";
 
 const VISTAS = ["login", "espera", "juego"];
 function mostrar(nombre) {
@@ -31,6 +34,8 @@ const codigoDeHash = () => normalizarCodigo(new URLSearchParams(location.hash.sl
 
 /* ---------- LOGIN ---------- */
 function mostrarLogin(codigoPrevio = "") {
+  cerrarEditor();
+  document.dispatchEvent(new Event("vtt:salir"));
   reiniciarSala();
   ponerTokens([]);
   mostrar("login");
@@ -53,7 +58,7 @@ async function accionLogin(fn) {
   botones.forEach((b) => (b.disabled = true));
   try {
     await fn(datos);
-    entrarASala(datos.codigo);
+    await entrarASala(datos.codigo);
   } catch (e) {
     toast(traducirError(e), "error");
   } finally {
@@ -69,8 +74,17 @@ $("#btn-crear").addEventListener("click", () =>
   accionLogin(({ codigo, nombre }) => salas.crearSala(codigo, nombre, estado.uid)));
 
 /* ---------- ENTRAR A UNA SALA ---------- */
-function entrarASala(codigo) {
-  cortarListeners();
+async function entrarASala(codigo) {
+  const sala = await salas.obtenerSala(codigo);
+  if (sala?.config?.importando) {
+    sesion.borrar();
+    mostrarLogin(codigo);
+    toast("La sala se está restaurando. Reanuda con el mismo archivo y código.", "info", 7000);
+    return;
+  }
+  document.dispatchEvent(new Event("vtt:salir"));
+  cerrarEditor();
+  reiniciarSala();
   estado.codigo = codigo;
   sesion.guardar(codigo);
   history.replaceState(null, "", `#sala=${codigo}`);
@@ -89,6 +103,9 @@ function entrarASala(codigo) {
     estado.yo = yo;
     estado.esLoremaster = yo.esLoremaster === true;
 
+    if (yo.reasignandoA) {
+      mostrar("espera"); $("#espera-titulo").textContent="Reasignando cuenta"; $("#espera-texto").textContent="El Loremaster está trasladando tus fichas y tokens."; return;
+    }
     if (yo.estado === "esperando" || yo.estado === "rechazado") {
       pintarEspera(yo);
       return mostrar("espera");
@@ -104,6 +121,9 @@ function entrarASala(codigo) {
       estado.desuscribir.push(() => { desconectarRuleta(); desconectarDatos(); });
       estado.desuscribir.push(
         salas.escucharSala(codigo, (sala) => {
+          estado.configSala = sala?.config ?? {};
+          $("#btn-reanudar").hidden = !(estado.esLoremaster && estado.configSala.turnosEnEspera);
+          refrescarTurnos();
           ponerFondo(sala?.config?.fondoUrl);
           ponerRectFondo(sala?.config?.fondoRect);
         },
@@ -120,6 +140,8 @@ function entrarASala(codigo) {
           codigo,
           (lista) => {
             estado.personajes = lista;
+            estado.personajesListos = true;
+            document.dispatchEvent(new Event("vtt:personajes"));
             repintarPersonajes();
             refrescarTurnos();
           },
@@ -188,6 +210,7 @@ function pintarCabecera() {
   $("#juego-rol").textContent = estado.esLoremaster ? "Loremaster" : "Jugador";
   configurarUsuario(estado.uid, estado.esLoremaster);
   permitirEdicion(estado.esLoremaster);
+  for (const id of ["#control-dueno", "#btn-entregar-token", "#btn-archivos", "#btn-cupo"]) $(id).hidden = !estado.esLoremaster;
   $("#btn-fondo").hidden = !estado.esLoremaster;
   $("#panel-espera").hidden = !estado.esLoremaster;
   $("#btn-nuevo-pj").hidden = !estado.esLoremaster || !$("#form-pj").hidden;
@@ -210,6 +233,10 @@ function pintarListas(jugadores) {
 
   const ordenados = [...jugadores].sort((a, b) => millis(a.creadoEn) - millis(b.creadoEn));
   const mesa = ordenados.filter((j) => j.estado === "activo" || j.estado === "pausa");
+  const selector = $("#dueno-token");
+  const seleccionado = selector.value || estado.uid;
+  selector.replaceChildren(...mesa.filter(j=>!j.reasignandoA).map(j => new Option(j.nombre,j.uid)));
+  selector.value = mesa.some(j => j.uid === seleccionado) ? seleccionado : estado.uid;
   const espera = ordenados.filter((j) => j.estado === "esperando");
 
   const lm = $("#lista-mesa");
@@ -221,6 +248,11 @@ function pintarListas(jugadores) {
       estado.esLoremaster && !j.esLoremaster
         ? h("span", { class: "acciones" },
             h("button", { class: "btn chico", onclick: () => accion(() => alternarAfk(estado.codigo, j)) }, j.estado === "pausa" ? "Volver" : "AFK"),
+            h("button", {class:"btn chico", onclick:()=>accion(async()=>{
+              const uid=$("#dueno-token").value, destino=jugadores.find(x=>x.uid===uid);
+              if (!destino || uid===j.uid) throw new Error("Selecciona la cuenta nueva en «Dueño del token».");
+              if (confirm("¿Pasar las fichas y tokens de "+j.nombre+" a "+destino.nombre+" y retirar la cuenta anterior de esta sala?")) await salas.cambiarCuenta(estado.codigo,j.uid,uid);
+            })}, "Reasignar cuenta"),
             h("button", { class: "btn chico peligro", onclick: () => accion(() => salas.expulsar(estado.codigo, j.uid)) }, "Expulsar"))
         : null)));
 
@@ -260,7 +292,33 @@ $("#btn-fondo").addEventListener("click", async () => {
   });
 });
 
+$("#btn-vista-movil").onclick = ev => {
+  const fichas = $("#vista-juego").classList.toggle("movil-fichas");
+  ev.currentTarget.setAttribute("aria-pressed", String(fichas));
+  ev.currentTarget.textContent = fichas ? "Ver mapa" : "Ver fichas";
+};
+$("#btn-archivos").onclick=()=>accion(()=>abrirArchivos(entrarASala));
+$("#restaurar-portada").onclick=()=>accion(()=>abrirArchivos(entrarASala,true));
+$("#btn-cupo").onclick=()=>accion(async()=>{
+  const v=prompt("Plazas, incluyendo al Loremaster",estado.configSala?.cupo ?? Math.max(8,estado.jugadores.filter(j=>["activo","pausa"].includes(j.estado)).length));
+  if(v!==null) await salas.cambiarCupo(estado.codigo,Number(v));
+});
+$("#btn-reanudar").onclick=()=>accion(async()=>{
+  const faltan=estado.turnos?.orden.filter(id=>!estado.personajes.find(p=>p.id===id)?.meta?.duenoUid) ?? [];
+  if(faltan.length) throw new Error("Asigna dueño a los personajes de la cola antes de reanudar.");
+  await salas.reanudarTurnos(estado.codigo);
+});
+$("#btn-borrar-token").addEventListener("click", borrarSeleccion);
+$("#btn-entregar-token").addEventListener("click", () => accion(async () => {
+  const t = tokenSeleccionado();
+  if (!t) throw new Error("Selecciona primero un token en el mapa.");
+  await darToken(estado.codigo,t.id,$("#dueno-token").value);
+  toast("Dueño del token actualizado.", "ok");
+}));
+
 $("#btn-token").addEventListener("click", async () => {
+  const codigo = estado.codigo;
+  const dueno = estado.esLoremaster ? $("#dueno-token").value : estado.uid;
   const archivo = await elegirArchivo();
   if (!archivo) return;
   const nombre = prompt("Nombre del token:", archivo.name.replace(/\.[^.]+$/, ""));
@@ -269,7 +327,8 @@ $("#btn-token").addEventListener("click", async () => {
   const c = centroVista();
   await accion(async () => {
     const url = await subirImagen(archivo, PARA_TOKEN);
-    await crearToken(estado.codigo, { nombre, imagenUrl: url, x: c.x, y: c.y }, estado.uid);
+    if (estado.codigo !== codigo) return;
+    await crearToken(codigo, { nombre, imagenUrl: url, x: c.x, y: c.y }, dueno);
     toast("Token creado.", "ok");
   });
 });
@@ -307,7 +366,9 @@ iniciarRuleta();
 iniciarDatos(document.querySelector(".tablero"));
 agregarRedesLogin();
 alSoltarFondo((r) => accion(() => salas.guardarFondoRect(estado.codigo, r)));
-onTokenSoltado((id, r) => accion(() => actualizarToken(estado.codigo, id, r)));
+onTokenSoltado((id, r) => actualizarToken(estado.codigo, id, r).catch(e => {
+  descartarArrastre(id); toast(traducirError(e), "error");
+}));
 onTokenBorrado((id) => accion(() => borrarToken(estado.codigo, id)));
 
 /* ---------- ARRANQUE ---------- */
@@ -324,7 +385,7 @@ onTokenBorrado((id) => accion(() => borrarToken(estado.codigo, id)));
   if (codigo && CODIGO_RE.test(codigo)) {
     try {
       const yo = await salas.obtenerJugador(codigo, estado.uid);
-      if (yo) return entrarASala(codigo);   // reconexión automática por uid
+      if (yo) return await entrarASala(codigo);   // reconexión automática por uid
     } catch { /* si falla, caemos al login */ }
   }
   mostrarLogin(codigo && CODIGO_RE.test(codigo) ? codigo : "");

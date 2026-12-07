@@ -2,6 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebas
 import { getAuth, signInAnonymously, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 import {
+  documentId, startAfter, getDocsFromServer, Timestamp, getDocFromServer,
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc,
   runTransaction, onSnapshot, collection, query, orderBy, limit, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
@@ -12,6 +13,7 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 
 export {
+  documentId, startAfter, getDocsFromServer, Timestamp, getDocFromServer,
   doc, getDoc, setDoc, updateDoc, deleteDoc, runTransaction, onSnapshot,
   collection, query, orderBy, limit, serverTimestamp
 };

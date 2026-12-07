@@ -54,9 +54,22 @@ export function iniciarTurnos(codigo) {
 
 export async function sincronizarCola(codigo) {
   const t = estado.turnos;
-  if (!vigente(t) || !estado.esLoremaster || estado.jugadores.length === 0) return;
+  if (!vigente(t) || !estado.esLoremaster || !estado.configSala || estado.configSala.turnosEnEspera || !estado.personajesListos || estado.jugadores.length === 0) return;
 
   const ids = elegibles(estado.personajes, estado.jugadores);
+  if (!ids.length) {
+    await runTransaction(db,async tx=>{
+      const s=await tx.get(ref(codigo));
+      if (!s.exists() || s.data().actual!==t.actual) return;
+      const sala=await tx.get(doc(db,"salas",codigo));
+      if (sala.data()?.config.turnosEnEspera) return;
+      const fichas=await Promise.all(s.data().orden.map(id=>tx.get(doc(db,"salas",codigo,"personajes",id))));
+      const propietarios=[...new Set(fichas.map(d=>d.data()).filter(p=>p && p.estado!=="muerto").map(p=>p.meta?.duenoUid).filter(Boolean))];
+      const jugadores=await Promise.all(propietarios.map(uid=>tx.get(doc(db,"salas",codigo,"jugadores",uid))));
+      if (!jugadores.some(d=>["activo","pausa"].includes(d.data()?.estado))) tx.delete(ref(codigo));
+    });
+    return;
+  }
   if (!sincronizar(t, ids)) return;
 
   await runTransaction(db, async (tx) => {
@@ -108,6 +121,7 @@ export function alternarAfk(codigo, jugador) {
 }
 
 export function puedeTirarAhora() {
+  if (estado.configSala?.turnosEnEspera) return false;
   return puedeTirar(estado.turnos, {
     esLM: estado.esLoremaster,
     uid: estado.uid,
@@ -159,6 +173,7 @@ export function pintarBarraTurnos() {
     $("#btn-infinitas").textContent = `Tiros infinitos: ${t.infinitas ? "prendido" : "apagado"}`;
   }
 
+  for (const id of ["#btn-iniciar-turnos","#btn-pasar-turno","#btn-tirada-extra","#btn-infinitas","#btn-ciclo"]) $(id).disabled = !!estado.configSala?.turnosEnEspera;
   const puede = puedeTirarAhora();
   $("#btn-d20").disabled = !puede;
   $("#btn-d20").title = puede ? "" : "No es tu turno, o ya gastaste tu tirada.";

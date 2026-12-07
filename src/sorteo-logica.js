@@ -19,15 +19,27 @@ export async function sortearHabilidad(deps, excluirIds, titulo) {
   await deps.girar(titulo, disp.map((e) => e.nombre), idx);
 
   const hab = disp[idx];
-  const subs = hab.subOpciones ?? [];
-  let sub = null;
-  if (subs.length) {
-    await deps.pausa(1200);
-    const j = indiceAleatorio(subs.length, deps.rng);
-    await deps.girar(`${hab.nombre}: ¿cuál te toca?`, subs, j);
-    sub = subs[j];
-  }
-  return construirHabilidad(hab, sub);
+  const variante = await sortearVariante(deps, hab);
+  const ficha = construirHabilidad(hab, variante);
+  if (variante) ficha.variante = variante;
+  if (hab.niveles?.length) ficha.niveles = [...hab.niveles];
+  return ficha;
+}
+
+async function sortearVariante(deps, entrada) {
+  const opciones = entrada.subOpciones ?? [];
+  if (!opciones.length) return null;
+  await deps.pausa(1200);
+  const indice = indiceAleatorio(opciones.length, deps.rng);
+  await deps.girar(entrada.nombre + ": ¿cuál te toca?", opciones, indice);
+  return opciones[indice];
+}
+
+export async function sortearRaza(deps, titulo) {
+  const entrada = await sortearEntrada(deps, "razas", titulo);
+  if (!entrada) return null;
+  const subraza = await sortearVariante(deps, entrada);
+  return { origenId: entrada.id, nombre: entrada.nombre, ...(subraza ? { subraza } : {}) };
 }
 
 export async function sortearPersonaje(deps, nombre) {
@@ -36,7 +48,7 @@ export async function sortearPersonaje(deps, nombre) {
   const stats = Object.fromEntries(STATS.map((k, i) => [k, valores[i]]));
 
   await deps.pausa(800);
-  const raza = await sortearEntrada(deps, "razas", `Raza de ${nombre}`);
+  const raza = await sortearRaza(deps, `Raza de ${nombre}`);
 
   await deps.pausa(800);
   const spawn = await sortearEntrada(deps, "spawn", `Punto de partida de ${nombre}`);
@@ -58,7 +70,7 @@ export async function sortearPersonaje(deps, nombre) {
 
   return {
     stats,
-    raza: raza ? { origenId: raza.id, nombre: raza.nombre } : null,
+    raza,
     spawn: spawn ? spawn.nombre : null,
     habilidadesMax,
     habilidades

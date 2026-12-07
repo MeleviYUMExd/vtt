@@ -16,6 +16,12 @@ let codigoSala = null;
 let miUid = null;
 let tab = "razas";
 let editando = null;
+let volverFicha = false;
+function cerrarFormulario() {
+  editando = null;
+  if (volverFicha) { panel.hidden = true; volverFicha = false; }
+  pintar();
+}
 
 export function iniciarDatos(contenedor) {
   if (panel) return;
@@ -38,7 +44,22 @@ export function conectarDatos(codigo, uid) {
   desuscribir = escucharCompendio(codigo, () => pintar(true), (e) => toast(traducirError(e), "error"));
 }
 
+export function abrirBase(categoria) {
+  volverFicha = true;
+  if (matchMedia("(max-width:800px)").matches && document.querySelector("#vista-juego").classList.contains("movil-fichas")) {
+    document.querySelector("#btn-vista-movil").click();
+  }
+  tab = categoria;
+  editando = "nuevo";
+  panel.hidden = false;
+  pintar();
+  cuerpo.querySelector("input")?.focus();
+}
+
 export function desconectarDatos() {
+  if (panel) panel.hidden = true;
+  volverFicha = false;
+  editando = null;
   if (desuscribir) desuscribir();
   desuscribir = null;
 }
@@ -60,7 +81,7 @@ function pintar(desdeSnapshot = false) {
         onclick: () => { tab = c; editando = null; pintar(); }
       }, CATEGORIAS[c]))),
     h("div", { class: "datos-barra" },
-      h("button", { class: "btn chico primario", disabled: lista.length ? false : "", onclick: () => girar(tab) }, "🎡 Girar ruleta"),
+      tab === "objetos" ? null : h("button", { class: "btn chico primario", disabled: lista.length ? false : "", onclick: () => girar(tab) }, "🎡 Girar ruleta"),
       h("button", { class: "btn chico", onclick: () => { editando = "nuevo"; pintar(); } }, "+ Añadir")),
     editando ? formulario(lista) : null,
     h("ul", { class: "lista datos-lista" },
@@ -83,8 +104,9 @@ function formulario(lista) {
   const e = editando === "nuevo" ? null : lista.find((x) => x.id === editando);
   const nom = h("input", { maxlength: 40, value: e?.nombre ?? "", placeholder: "Nombre", required: "" });
   const des = h("textarea", { maxlength: 300, rows: 2, placeholder: "Descripción (opcional)" }, e?.descripcion ?? "");
-  const subs = tab === "habilidades"
-    ? h("textarea", { rows: 4, placeholder: "Una por línea. Si pones opciones, al salir esta habilidad se gira una ruleta extra con ellas (ej. Stand: Star Platinum, Echoes...)" },
+  const niveles = tab === "habilidades" ? h("textarea", { rows: 3 }, (e?.niveles ?? []).join("\n")) : null;
+  const subs = ["habilidades", "razas"].includes(tab)
+    ? h("textarea", { rows: 4, placeholder: "Una variante por línea" },
         (e?.subOpciones ?? []).join("\n"))
     : null;
 
@@ -96,22 +118,23 @@ function formulario(lista) {
         categoria: tab,
         nombre: nom.value,
         descripcion: des.value,
+        niveles: niveles ? niveles.value.split("\n") : [],
         subOpciones: subs ? subs.value.split("\n") : []
       };
       try {
         if (e) await actualizarEntrada(codigoSala, e.id, datos);
         else await crearEntrada(codigoSala, datos, miUid);
-        editando = null;
-        pintar();
+        cerrarFormulario();
       } catch (err) { toast(traducirError(err), "error"); }
     }
   },
     h("label", {}, "Nombre", nom),
     h("label", {}, "Descripción", des),
-    subs ? h("label", {}, "Ruleta extra (opcional)", subs) : null,
+    subs ? h("label", {}, tab === "razas" ? "Subrazas (una por línea)" : "Variantes (una por línea)", subs) : null,
+    niveles ? h("label", {}, "Evoluciones desde nivel 1 (una por línea)", niveles) : null,
     h("div", { class: "fila" },
       h("button", { type: "submit", class: "btn chico primario" }, "Guardar"),
-      h("button", { type: "button", class: "btn chico", onclick: () => { editando = null; pintar(); } }, "Cancelar")));
+      h("button", { type: "button", class: "btn chico", onclick: cerrarFormulario }, "Cancelar")));
 }
 
 async function quitar(e) {

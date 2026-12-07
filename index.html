@@ -31,6 +31,8 @@
         </div>
         <p class="ayuda">Si creas la sala, tú serás el Loremaster.</p>
       </form>
+      <details><summary>Historia de la mesa</summary><p>Al caer la noche en Gensokyo, cada viajero deja una marca sobre la madera. El Loremaster abre el mapa y la siguiente tirada decide por dónde continúa el viaje.</p><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/tablero-dia.png"><img src="assets/tablero.gif" alt="Vista del tablero de día y de noche con una pieza de viajero" width="480" height="250" style="max-width:100%;height:auto"></picture></details>
+      <button type="button" id="restaurar-portada" class="btn chico">Restaurar partida</button>
       <p class="credito">Proyecto de Melevi para YUME</p>
     </section>
   </main>
@@ -50,11 +52,16 @@
     <header class="barra">
       <div class="barra-izq">
         <span class="marca">Mesa de rol</span>
+        <button id="btn-vista-movil" class="btn chico" aria-pressed="false">Ver fichas</button>
         <span class="sala-tag">Sala <strong id="juego-codigo"></strong></span>
         <span id="juego-rol" class="insignia"></span>
       </div>
       <div class="barra-der">
         <button id="btn-fondo" class="btn chico" hidden>Cambiar fondo</button>
+        <label id="control-dueno" hidden>Dueño del token <select id="dueno-token"></select></label>
+        <button id="btn-entregar-token" class="btn chico" hidden>Asignar token seleccionado</button>
+        <button id="btn-borrar-token" class="btn chico">Borrar token</button>
+        <button id="btn-archivos" class="btn chico" hidden>Archivos de la mesa</button>
         <button id="btn-token" class="btn chico">Añadir token</button>
         <button id="btn-d20" class="btn chico">Tirar d20</button>
         <button id="btn-invitar" class="btn chico">Copiar enlace de invitación</button>
@@ -68,13 +75,15 @@
         <button id="btn-pasar-turno" class="btn chico" hidden>Pasar turno</button>
         <button id="btn-tirada-extra" class="btn chico" hidden>Dar tirada extra</button>
         <button id="btn-infinitas" class="btn chico" hidden>Tiros infinitos: apagado</button>
+        <button id="btn-cupo" class="btn chico" hidden>Cupo</button>
+        <button id="btn-reanudar" class="btn chico" hidden>Reanudar partida restaurada</button>
         <button id="btn-ciclo" class="btn chico" hidden>Ciclo día/noche</button>
         <button id="btn-iniciar-turnos" class="btn chico primario" hidden>Iniciar turnos</button>
       </span>
     </div>
 
     <section class="tablero">
-      <canvas id="mapa"></canvas>
+      <canvas id="mapa" tabindex="0" aria-label="Mapa. Selecciona un token y pulsa Suprimir para borrarlo."></canvas>
     </section>
 
     <aside class="lateral">

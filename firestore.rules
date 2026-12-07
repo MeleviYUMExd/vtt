@@ -9,6 +9,7 @@ service cloud.firestore {
     function esMiembro(c) {
       return logueado()
         && exists(/databases/$(database)/documents/salas/$(c)/jugadores/$(request.auth.uid))
+        && miFicha(c).data.get('reasignandoA', '') == ''
         && miFicha(c).data.estado in ['activo', 'pausa'];
     }
 
@@ -32,7 +33,7 @@ service cloud.firestore {
     }
 
     function tokenValido(d) {
-      return d.keys().hasOnly(['nombre', 'imagenUrl', 'x', 'y', 'tam', 'duenoUid', 'creadoEn'])
+      return d.keys().hasOnly(['nombre', 'imagenUrl', 'x', 'y', 'tam', 'duenoUid', 'duenoArchivo', 'creadoEn'])
         && d.nombre is string && d.nombre.size() >= 1 && d.nombre.size() <= 30
         && d.imagenUrl is string && d.imagenUrl.matches('^https://.*') && d.imagenUrl.size() <= 500
         && d.x is number && d.x >= -50000 && d.x <= 50000
@@ -42,10 +43,11 @@ service cloud.firestore {
     }
 
     function compendioValido(d) {
-      return d.keys().hasOnly(['categoria','nombre','descripcion','subOpciones','creadoPor','creadoEn'])
+      return d.keys().hasOnly(['categoria','nombre','descripcion','subOpciones','niveles','creadoPor','creadoEn','autorArchivo'])
         && d.categoria in ['razas','objetos','spawn','habilidades']
         && d.nombre is string && d.nombre.size() >= 1 && d.nombre.size() <= 40
         && d.descripcion is string && d.descripcion.size() <= 300
+        && d.get("niveles", []) is list && d.get("niveles", []).size() <= 10
         && d.subOpciones is list && d.subOpciones.size() <= 30;
     }
 
@@ -104,10 +106,14 @@ service cloud.firestore {
 
       allow create: if logueado()
         && codigo.matches('^[A-Z0-9]{4}$')
-        && request.resource.data.keys().hasOnly(['loremasterId', 'creadaEn', 'version', 'config'])
+        && request.resource.data.keys().hasOnly(['loremasterId', 'creadaEn', 'version', 'config', 'plazas'])
         && request.resource.data.loremasterId == request.auth.uid;
 
-      allow update: if esLM(codigo);
+      allow update: if esLM(codigo) || (logueado()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plazas'])
+        && request.auth.uid in resource.data.plazas
+        && request.resource.data.plazas == resource.data.plazas.removeAll([request.auth.uid])
+        && !existsAfter(/databases/$(database)/documents/salas/$(codigo)/jugadores/$(request.auth.uid)));
       allow delete: if false;
 
       match /jugadores/{uid} {
@@ -122,6 +128,7 @@ service cloud.firestore {
           && request.resource.data.nombre.size() <= 20
           && (
             (exists(/databases/$(database)/documents/salas/$(codigo))
+              && !salaActual(codigo).config.get('importando', false)
               && request.resource.data.esLoremaster == false
               && request.resource.data.estado == 'esperando')
             ||
@@ -136,14 +143,14 @@ service cloud.firestore {
               && request.resource.data.estado in ['activo', 'pausa']
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado']));
 
-        allow delete: if esLM(codigo) || uid == request.auth.uid;
+        allow delete: if esLM(codigo) || (uid == request.auth.uid && resource.data.get('reasignandoA','') == '');
       }
 
       match /personajes/{personajeId} {
         allow read: if esLM(codigo) || esMiembro(codigo);
         allow create: if esLM(codigo) && personajeValido(request.resource.data);
         allow update: if esLM(codigo) && personajeValido(request.resource.data);
-        allow delete: if esLM(codigo);
+        allow delete: if esLM(codigo) || (esMiembro(codigo) && resource.data.meta.duenoUid == request.auth.uid);
       }
 
       match /tokens/{tokenId} {
@@ -159,10 +166,21 @@ service cloud.firestore {
                   && resource.data.duenoUid == request.auth.uid
                   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'y', 'tam'])));
 
-        allow delete: if esLM(codigo);
+        allow delete: if esLM(codigo) || (esMiembro(codigo) && resource.data.duenoUid == request.auth.uid);
+      }
+
+      match /archivoJugadores/{id} {
+        allow read: if esLM(codigo);
+        allow create: if esLM(codigo) && salaActual(codigo).config.get('importando', false);
       }
 
       match /tiradas/{tiradaId} {
+        allow create: if esLM(codigo) && salaActual(codigo).config.get('importando', false)
+          && request.resource.data.keys().hasOnly(['uid','nombre','resultado','creadoEn'])
+          && request.resource.data.uid.matches('^hist:.*')
+          && request.resource.data.creadoEn is timestamp
+          && request.resource.data.resultado is int
+          && request.resource.data.resultado >= 1 && request.resource.data.resultado <= 20;
         allow read: if esLM(codigo) || esMiembro(codigo);
         allow create: if tiradaBasica(request.resource.data) && (
           esLM(codigo)

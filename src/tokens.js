@@ -42,6 +42,10 @@ export function escucharTokens(codigo, cb, cbError) {
   );
 }
 
+export function darToken(codigo, id, uid) {
+  return updateDoc(doc(db, "salas", codigo, "tokens", id), {duenoUid: uid});
+}
+
 export function borrarToken(codigo, id) {
   return deleteDoc(doc(db, "salas", codigo, "tokens", id));
 }
