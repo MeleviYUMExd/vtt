@@ -20,7 +20,14 @@ Mesa virtual para el Loremaster y sus jugadores. Frontend estático con ES Modul
 4. Revisa el resumen y pulsa **Tirar estadísticas**. Cada casilla muestra el resultado final y el dado original de 0 a 4. Al repetir se usan dados nuevos y se mantiene la selección previa. Pulsa **Guardar**.
 5. Para actualizar una ficha existente con los cambios del catálogo, usa **Editar personaje → Raza → Aplicar raza**. Las fichas conservan sus valores hasta que el Loremaster aplique el cambio.
 
-Los jugadores pueden consultar el catálogo y girar ruletas. Solo el Loremaster lo edita en esta fase. Publica las reglas de Firestore antes de usar la actualización con una sala real. Consulta [la guía de continuidad](docs/ACTUALIZACION_DADO_HANDOFF.md).
+Los jugadores pueden consultar el catálogo y girar ruletas. El Loremaster y los Sub-Loremasters pueden editarlo. Publica las reglas de Firestore antes de usar la actualización con una sala real. Consulta [la guía de continuidad](docs/ACTUALIZACION_DADO_HANDOFF.md).
+
+## Administración compartida
+
+- En **En la mesa**, el titular puede usar **Hacer Sub-Loremaster** y **Retirar rol** con cada participante admitido. Antes de expulsar o reasignar a un colaborador, retira su rol.
+- En **Datos → Habilidades**, usa **+ Agregar estadística** hasta tres veces. Las fichas muestran los valores actuales. La columna opcional `estadisticas` guarda las claves en una lista JSON.
+- En **Editor avanzado**, filtra la categoría, busca por nombre y pulsa una cabecera para ordenar. Guarda cada fila modificada. En Subrazas y Subhabilidades, añade o quita una línea del registro principal. En Estadísticas se editan las cuatro estadísticas de cada personaje y sus recursos actuales. Usa **Actualizar** para ver ediciones ajenas.
+- En **Cambiar fondo**, elige una imagen local o una URL HTTPS para la interfaz o el tablero. Cada uno tiene su propio botón **Restablecer**. Las imágenes subidas usan Cloudinary.
 
 ## Durante la partida
 
@@ -34,7 +41,7 @@ Los jugadores pueden consultar el catálogo y girar ruletas. Solo el Loremaster 
 
 ## Bases de datos y campañas
 
-**Archivos de la mesa** permite elegir una sola base o todo el compendio. El JSON conserva la estructura completa. El CSV y la primera hoja de XLSX aceptan las columnas `id,categoria,nombre,descripcion,subOpciones,niveles,reglas`. Las plantillas anteriores siguen funcionando. La columna opcional `reglas` guarda un objeto JSON para las razas. `subOpciones` y `niveles` contienen listas JSON de texto, por ejemplo `["Lunar","Del bosque"]`. Las categorías son `razas`, `objetos`, `habilidades` y `spawn`. Usa el botón **Plantilla CSV** para empezar. El ID de la fila se mantiene estable entre exportaciones. La vista previa indica qué filas se crearán, actualizarán o quedarán iguales.
+**Archivos de la mesa** permite elegir una sola base o todo el compendio. El JSON conserva la estructura completa. El CSV y la primera hoja de XLSX aceptan las columnas `id,categoria,nombre,descripcion,subOpciones,niveles,reglas,estadisticas`. Las plantillas anteriores siguen funcionando. La columna opcional `reglas` guarda un objeto JSON para las razas. `subOpciones` y `niveles` contienen listas JSON de texto, por ejemplo `["Lunar","Del bosque"]`. Las categorías son `razas`, `objetos`, `habilidades` y `spawn`. Usa el botón **Plantilla CSV** para empezar. El ID de la fila se mantiene estable entre exportaciones. La vista previa indica qué filas se crearán, actualizarán o quedarán iguales.
 
 **Exportar partida** incluye participantes históricos, fichas, objetos, niveles, configuración, tokens, compendio, turnos y el historial completo. Hazlo durante una pausa, pues las colecciones se leen por páginas. Las imágenes siguen siendo enlaces externos. Un ZIP del proyecto respalda el código; el JSON respalda los datos de una sala.
 

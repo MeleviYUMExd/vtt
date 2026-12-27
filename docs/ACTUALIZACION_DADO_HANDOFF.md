@@ -1,3 +1,24 @@
+# Actualización del dado · Entrega integrada de las fases 1 a 6
+
+Base publicada comprobada en GitHub, c3d829e. Rama local actualizacion-dado/completa. Los apuntes de fase 1 al final son históricos. Las instrucciones vigentes de uso están en README.md.
+
+## Fases 2 a 5
+
+- **2 · bfff445**. src/vinculos.js y src/vinculos-ui.js validan y resuelven de cero a tres claves únicas por habilidad. src/cards.js y src/main.js actualizan la ficha al cambiar el catálogo. Se conservan variantes, niveles y las fórmulas originales. La relación estadisticas se guarda en el compendio y en los formatos de respaldo.
+- **3 · 75193c0**. El campo opcional subLoremaster de jugadores permite delegar sin límite adicional. src/state.js, src/rooms.js, src/main.js y firestore.rules separan la titularidad de la administración. Los controles de fichas, inventario, archivos, turnos, mapa, dados y catálogo usan puedeAdministrar. Solo el titular asigna o retira roles. El rol de una cuenta histórica restaurada no otorga acceso a la nueva sala.
+- **4 · 87c0d5f**. src/avanzado.js, src/compendio.js, src/datos.js, index.html y css/tema.css incorporan una tabla sobre el catálogo y las fichas reales, con controles de cambios concurrentes. Las variantes se editan en la entrada principal. Las cuatro claves de estadísticas siguen siendo fijas. El editor cambia sus valores finales por personaje.
+- **5 · 87c0d5f**. La misma interfaz reutiliza src/upload.js y src/rooms.js. config.fondoGeneral es opcional. El terreno conserva fondoUrl y fondoRect. src/respaldo.js y src/partida-logica.js conservan ambos fondos. No se requiere migración masiva.
+
+## Fase 6 · Verificación y publicación
+
+Las 22 pruebas de Node pasaron, incluidas tests/actualizacion.test.mjs y las pruebas anteriores. En Chromium y el emulador local de Firestore se verificaron dos sesiones, delegación y retirada, denegación de cambios de titular y rol, edición de vínculos, alta y baja de objetos, ambos fondos con imágenes de prueba por URL, creación manual y con ruletas, fichas antiguas, recarga, tope de vida y restauración. Se corrigió el riesgo de sobrescribir una edición ajena al guardar desde el catálogo. No quedaron fallos en los recorridos ejecutados.
+
+Pendientes de producción: autenticación real, comprobación de subida real a Cloudinary, libro XLSX real y despliegue. El editor guarda por fila. Si detecta cambios ajenos, conserva tus apuntes y actualiza la tabla antes de repetir. No se modificaron salas reales.
+
+Para continuar, verifica la rama y el estado, integra el paquete mediante avance rápido y ejecuta node --test "tests/*.test.mjs". Compara y respalda las reglas vigentes. Publica firestore.rules en Firebase y luego sube main a GitHub. Verifica Pages con una sala de prueba y dos identidades. No hay otra fase de desarrollo planificada.
+
+---
+
 # Actualización del dado · Fase 1
 
 **Auditoría y reglas de raza · 27 de diciembre de 2026**
@@ -61,10 +82,3 @@ Se conserva el formato de respaldo v1. `reglas` es una columna JSON opcional al 
 Antes de publicar, conserva una copia de las reglas vigentes de Firebase y compáralas con `firestore.rules`. Si hay cambios ajenos, intégralos antes de reemplazar nada. Publica las reglas de la sala en **Firestore Database → Reglas**. Después envía la revisión de código a GitHub y verifica el despliegue de Pages. Son dos despliegues separados. Con las reglas antiguas, Firestore puede rechazar los nuevos campos y permitir edición del catálogo a los jugadores.
 
 Comprueba en una sala de prueba que una raza con Fuerza +3 convierte una tirada de 2 en 5, que un límite de 23 aparece como 23, que la recarga mantiene la fuerza en 5 y que el jugador ve la ficha sin controles administrativos. Exporta la sala antes de tocar una campaña en uso.
-
-## Siguiente chat · Solo fase 2
-
-1. Verifica el remoto, `git status -sb` y la rama. Si hay cambios ajenos, no los sobrescribas. Con `main` limpio, sincroniza mediante `git pull --ff-only origin main` y confirma que el historial contiene el trabajo de fase 1. Lee esta guía y ejecuta las pruebas antes de editar.
-2. Añade **+ Agregar estadística** en el formulario de habilidades de `src/datos.js`, debajo de las opciones de variantes y evolución. Permite de cero a tres claves distintas de `STATS` en `src/razas.js`, con eliminación y sustitución.
-3. Guarda las referencias reales en la entrada de habilidad. Valida en la lógica del catálogo, las reglas y los formatos de respaldo. Usa `origenId` para consultar los valores de la ficha y actualizar las relaciones durante la partida. Conserva niveles, variantes y habilidades básicas. No inventes efectos ni bonificaciones.
-4. Conserva la autorización administrativa y las partidas anteriores. Prueba edición en vivo, cero y tres relaciones, duplicados, cuarta relación, recarga y respaldo. Repite las pruebas de raza. Registra archivos, migraciones, resultados, pendientes, commit y pasos siguientes en esta guía. No adelantes la fase 3.
