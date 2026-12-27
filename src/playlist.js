@@ -10,6 +10,10 @@ let personal=leer("musica",[]), sala=null, cola=[], actual=null, player, listo=f
 const panel=h("aside",{class:"jukebox",hidden:true,"aria-label":"Playlist"});
 const visor=h("div",{class:"visor",hidden:true});
 const controles=h("div",{class:"musica-controles"});
+const mensaje=h("small",{role:"status",style:"color:var(--laton)"});
+function fallo(e){
+  mensaje.textContent=e.code==="permission-denied"?"Firebase rechazó el acceso. Publica las reglas de música y recarga la página.":traducirError(e);
+}
 const aviso=h("small",{role:"status"});
 const lista=h("div",{class:"canciones"});
 const admin=()=>!sala||estado.puedeAdministrar;
@@ -92,14 +96,15 @@ async function cambiar(fn){
       const cambios=fn({cola,actual});
       if(cambios.cola){cola=personal=cambios.cola;guardar("musica",personal);}
       if("actual" in cambios){actual=cambios.actual;if(actual){const ahora=Date.now();actual.fecha={toMillis:()=>ahora};}sincronizar();}
-      pintar();return;
+      pintar();return true;
     }
     const ref=doc(db,"salas",sala,"musica","estado");
     await runTransaction(db,async tx=>{
       const datos=(await tx.get(ref)).data()??{cola:[],actual:null};
       tx.set(ref,{...datos,...fn(datos)});
     });
-  }catch(e){toast(traducirError(e),"error");}
+    return true;
+  }catch(e){fallo(e);return false;}
 }
 function emitir(item,indice=0,segundos=0,pausa=false){
   return cambiar(()=>({actual:item?{...item,autor:estado.uid,indice,segundos,pausa,fecha:serverTimestamp()}:null}));
@@ -148,15 +153,23 @@ export function iniciarMusica(){
   const nombre=h("input",{placeholder:"Título opcional",maxlength:60});
   const modo=h("select",{"aria-label":"Tipo de enlace"},new Option("Lista si está disponible","auto"),new Option("Solo esta canción","video"));
   formulario.append(enlace,nombre,modo,h("button",{class:"btn chico primario"},"+ Añadir"));
-  formulario.onsubmit=e=>{
+  const enviar=formulario.querySelector("button");
+  formulario.onsubmit=async e=>{
     e.preventDefault();
     try{
       const item=interpretar(enlace.value,modo.value);
-      agregar([{...item,nombre:nombre.value.trim()||item.id}]);formulario.reset();
-    }catch{toast("Pega un enlace válido de YouTube.","error");}
+      const pista={...item,nombre:nombre.value.trim()||item.id};
+      const destino=sala;
+      enviar.disabled=true;
+      mensaje.textContent="Guardando…";
+      if(await agregar([pista]) && destino===sala){
+        formulario.reset();
+        mensaje.textContent="Guardado · "+pista.nombre;
+      }
+    }catch{mensaje.textContent="Pega un enlace completo de YouTube.";}finally{enviar.disabled=false;}
   };
   sonido.append(btn("Escuchar",()=>{if(listo&&actual&&!actual.pausa)player.playVideo();else sincronizar(true);}));
-  controles.append(acciones,h("a",{href:"https://www.youtube.com/",target:"_blank",rel:"noopener noreferrer"},"Abrir YouTube ↗"),formulario,importar,lista);
+  controles.append(acciones,h("a",{href:"https://www.youtube.com/",target:"_blank",rel:"noopener noreferrer"},"Abrir YouTube ↗"),mensaje,lista,formulario,importar);
   panel.append(h("header",{},titulo,btn("×",()=>desplegar(false))),visor,aviso,sonido);
   document.body.append(panel);
   $("#playlist").onclick=()=>desplegar(!abierto);
@@ -165,18 +178,19 @@ export function iniciarMusica(){
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&abierto)desplegar(false);});
 }
 function inicio(){
-  sala=null;actual=null;cola=personal;abierto=false;
+  mensaje.textContent="";sala=null;actual=null;cola=personal;abierto=false;
   $("#musica-inicio").append(controles);sincronizar();controles.hidden=false;pintar();
 }
 export function conectarMusica(codigo){
-  sala=codigo;actual=null;cola=[];abierto=false;panel.append(controles);sincronizar();pintar();
+  mensaje.textContent="Conectando con la sala…";sala=codigo;actual=null;cola=[];abierto=false;panel.append(controles);sincronizar();pintar();
   const off=onSnapshot(doc(db,"salas",codigo,"musica","estado"),snap=>{
     if(sala!==codigo)return;
+    if(mensaje.textContent.startsWith("Conectando"))mensaje.textContent="";
     const datos=snap.data({serverTimestamps:"estimate"})??{};
     cola=datos.cola??[];
     const anterior=actual;actual=datos.actual??null;
     if(JSON.stringify(anterior)!==JSON.stringify(actual))sincronizar();
     pintar();
-  },e=>toast(traducirError(e),"error"));
+  },fallo);
   return ()=>{off();inicio();};
 }
