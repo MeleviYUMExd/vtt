@@ -142,7 +142,7 @@ function formulario(lista) {
       try {
         if (vinculos) datos.estadisticas = vinculos.leer();
         if (racial) datos.reglas = racial.leer();
-        if (e) await actualizarEntrada(codigoSala, e.id, datos);
+        if (e) await actualizarEntrada(codigoSala, e.id, datos, e);
         else await crearEntrada(codigoSala, datos, miUid);
         cerrarFormulario();
       } catch (err) { toast(traducirError(err), "error"); }
@@ -164,7 +164,7 @@ async function quitar(e) {
   const vinculada = entradasDe("razas").find(r => idsBasicas(r).includes(e.id));
   if (vinculada) return toast("Cambia primero las habilidades básicas de " + vinculada.nombre + ".", "error");
   if (!confirm(`¿Borrar "${e.nombre}" para todos?`)) return;
-  try { await borrarEntrada(codigoSala, e.id); }
+  try { await borrarEntrada(codigoSala, e.id, e); }
   catch (err) { toast(traducirError(err), "error"); }
 }
 

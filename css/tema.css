@@ -261,3 +261,24 @@ dialog.archivos::backdrop {background:#0009}
 #lista-mesa li {flex-wrap:wrap}
 #lista-mesa .acciones {gap:.35rem}
 #lista-mesa .nombre {overflow-wrap:anywhere;min-width:0}
+dialog.gestion {width:min(94vw,75rem);max-height:90dvh;gap:.75rem;background:#25170d;color:var(--texto)}
+.gestion header {display:flex;justify-content:space-between;align-items:center}
+.gestion [role=status] {color:var(--laton);margin:0;min-height:1.5em}
+.gestion .rejilla {overflow:auto;min-height:10rem}
+.gestion table {border-collapse:separate;border-spacing:0;width:100%;font-size:.9rem}
+.gestion th {position:sticky;top:0;background:#51351a;color:var(--laton);z-index:1;padding:.4rem}
+.gestion td {border-bottom:1px solid #8b6535;padding:.5rem;min-width:10rem;vertical-align:top}
+.gestion td:has([type=number]) {min-width:7rem}
+.gestion td:has(fieldset) {min-width:19rem}
+.gestion td :is(input:not([type=checkbox]),textarea,select){width:100%;min-width:0}
+.gestion tr:nth-child(even){background:#ffffff08}
+.gestion tr.pendiente {background:#60461d}
+.gestion tr.pendiente td:first-child {border-left:4px solid var(--laton)}
+.gestion summary {cursor:pointer;color:var(--musgo)}
+dialog.fondos {width:min(94vw,40rem)}
+.fondos section {padding:.8rem;border:1px solid var(--borde)}
+.fondos h3 {margin:0}
+.fondos img {width:100%;height:7rem;object-fit:contain;background:#120e0b}
+#vista-juego.personalizado {background:linear-gradient(#120a0566,#120a0588),var(--imagen-mesa) center/cover fixed}
+#vista-juego.personalizado :is(.barra,.barra-turnos,.lateral) {background:#180f0980}
+#vista-juego.personalizado .lateral .panel {background:#140c06dc}

@@ -1,6 +1,6 @@
 // src/compendio.js
 import {
-  db, doc, collection, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp
+  db, doc, collection, setDoc, runTransaction, onSnapshot, serverTimestamp
 } from "./firebase.js";
 import { limpiarEntrada, CATEGORIAS } from "./compendio-logica.js";
 
@@ -34,10 +34,19 @@ export async function crearEntrada(codigo, datos, uid) {
   return ref.id;
 }
 
-export function actualizarEntrada(codigo, id, datos) {
-  return updateDoc(doc(db, "salas", codigo, "compendio", id), limpiarEntrada(datos));
+function escribir(codigo,id,previa,nueva) {
+  const ref=doc(db,"salas",codigo,"compendio",id);
+  return runTransaction(db,async tx=>{
+    const actual=(await tx.get(ref)).data();
+    if(!actual || (previa && JSON.stringify(limpiarEntrada(actual))!==JSON.stringify(limpiarEntrada(previa))))
+      throw Error("Otra persona modificó la entrada. Vuelve a abrirla.");
+    if(nueva) tx.update(ref,limpiarEntrada(nueva));
+    else tx.delete(ref);
+  });
 }
-
-export function borrarEntrada(codigo, id) {
-  return deleteDoc(doc(db, "salas", codigo, "compendio", id));
+export function actualizarEntrada(codigo,id,datos,previa) {
+  return escribir(codigo,id,previa,datos);
+}
+export function borrarEntrada(codigo,id,previa) {
+  return escribir(codigo,id,previa,null);
 }

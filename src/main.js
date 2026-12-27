@@ -1,3 +1,4 @@
+import {editorAvanzado,fondos} from "./avanzado.js";
 import { asegurarSesion } from "./firebase.js";
 import { escucharPersonajes } from "./characters.js";
 import { cerrarEditor } from "./editor-ficha.js";
@@ -36,6 +37,8 @@ const codigoDeHash = () => normalizarCodigo(new URLSearchParams(location.hash.sl
 function mostrarLogin(codigoPrevio = "") {
   cerrarEditor();
   document.dispatchEvent(new Event("vtt:salir"));
+  $("#vista-juego").classList.remove("personalizado");
+  ponerFondo("");
   reiniciarSala();
   ponerTokens([]);
   mostrar("login");
@@ -84,6 +87,8 @@ async function entrarASala(codigo) {
   }
   document.dispatchEvent(new Event("vtt:salir"));
   cerrarEditor();
+  $("#vista-juego").classList.remove("personalizado");
+  ponerFondo("");
   reiniciarSala();
   estado.codigo = codigo;
   sesion.guardar(codigo);
@@ -131,6 +136,10 @@ async function entrarASala(codigo) {
           estado.configSala = sala?.config ?? {};
           $("#btn-reanudar").hidden = !(estado.puedeAdministrar && estado.configSala.turnosEnEspera);
           refrescarTurnos();
+          const fondo = estado.configSala.fondoGeneral;
+          const juego = $("#vista-juego");
+          juego.classList.toggle("personalizado",!!fondo);
+          juego.style.setProperty("--imagen-mesa",fondo ? "url("+JSON.stringify(fondo)+")" : "none");
           ponerFondo(sala?.config?.fondoUrl);
           ponerRectFondo(sala?.config?.fondoRect);
         },
@@ -217,7 +226,7 @@ function pintarCabecera() {
   $("#juego-rol").textContent = estado.esLoremaster ? "Loremaster" : estado.esSubLoremaster ? "Sub-Loremaster" : "Jugador";
   configurarUsuario(estado.uid, estado.puedeAdministrar);
   permitirEdicion(estado.puedeAdministrar);
-  for (const id of ["#control-dueno", "#btn-entregar-token", "#btn-archivos", "#btn-cupo"]) $(id).hidden = !estado.puedeAdministrar;
+  for (const id of ["#control-dueno", "#btn-entregar-token", "#btn-archivos", "#btn-cupo", "#btn-avanzado"]) $(id).hidden = !estado.puedeAdministrar;
   $("#btn-reanudar").hidden = !(estado.puedeAdministrar && estado.configSala?.turnosEnEspera);
   $("#btn-fondo").hidden = !estado.puedeAdministrar;
   $("#panel-espera").hidden = !estado.puedeAdministrar;
@@ -295,16 +304,8 @@ $("#btn-invitar").addEventListener("click", async () => {
   catch { toast(url); }
 });
 
-$("#btn-fondo").addEventListener("click", async () => {
-  const archivo = await elegirArchivo();
-  if (!archivo) return;
-  toast("Subiendo fondo...");
-  await accion(async () => {
-    const url = await subirImagen(archivo, PARA_FONDO);
-    await salas.cambiarFondo(estado.codigo, url);
-    toast("Fondo cambiado.", "ok");
-  });
-});
+$("#btn-avanzado").onclick=editorAvanzado;
+$("#btn-fondo").onclick=fondos;
 
 $("#btn-vista-movil").onclick = ev => {
   const fichas = $("#vista-juego").classList.toggle("movil-fichas");
