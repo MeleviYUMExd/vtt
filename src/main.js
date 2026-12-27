@@ -1,3 +1,4 @@
+import {iniciarMusica, conectarMusica} from "./playlist.js";
 import {editorAvanzado,fondos} from "./avanzado.js";
 import { asegurarSesion } from "./firebase.js";
 import { escucharPersonajes } from "./characters.js";
@@ -128,6 +129,7 @@ async function entrarASala(codigo) {
     mostrar("juego");
     if (!escuchandoLista) {
       escuchandoLista = true;
+      estado.desuscribir.push(conectarMusica(codigo));
       conectarRuleta(codigo, estado.uid, estado.yo.nombre);
       conectarDatos(codigo, estado.uid);
       estado.desuscribir.push(() => { desconectarRuleta(); desconectarDatos(); });
@@ -380,6 +382,7 @@ iniciarMapa();
 iniciarRuleta();
 iniciarDatos(document.querySelector(".tablero"));
 agregarRedesLogin();
+iniciarMusica();
 alSoltarFondo((r) => accion(() => salas.guardarFondoRect(estado.codigo, r)));
 onTokenSoltado((id, r) => actualizarToken(estado.codigo, id, r).catch(e => {
   descartarArrastre(id); toast(traducirError(e), "error");

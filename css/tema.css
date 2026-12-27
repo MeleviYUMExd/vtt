@@ -282,3 +282,35 @@ dialog.fondos {width:min(94vw,40rem)}
 #vista-juego.personalizado {background:linear-gradient(#120a0566,#120a0588),var(--imagen-mesa) center/cover fixed}
 #vista-juego.personalizado :is(.barra,.barra-turnos,.lateral) {background:#180f0980}
 #vista-juego.personalizado .lateral .panel {background:#140c06dc}
+
+#vista-login {display:grid;grid-template-columns:minmax(0,22rem) minmax(24rem,30rem) minmax(0,22rem);gap:clamp(1rem,3vw,4rem);align-items:center;justify-content:center;padding:3rem 3vw}
+#vista-login .portada {width:100%;margin:0}
+.ala,.jukebox {background:linear-gradient(#321f10f5,#1e120bf7),var(--veta);color:var(--texto);border:4px solid #311b0d;box-shadow:inset 0 0 0 2px var(--borde),0 6px 0 #170e08aa;padding:1.4rem;min-width:0;overflow-wrap:anywhere}
+.ala>small {color:var(--musgo);font-size:.74rem;letter-spacing:.13em;font-weight:bold}
+.ala h2 {margin:.6rem 0;font-size:1.75rem;line-height:1.1}
+.origen p {line-height:1.65;color:var(--suave)}
+.origen img {width:100%;display:block;border:2px solid var(--borde);image-rendering:pixelated}
+#portada-imagen {width:100%;margin:.5rem 0}
+.jukebox {position:fixed;z-index:35;top:4.8rem;left:1rem;width:min(26rem,95vw);max-height:calc(100dvh - 5.5rem);overflow:auto;padding:.9rem}
+.jukebox header,.pista,.sonido {display:flex;align-items:center;justify-content:space-between;gap:.4rem}
+.jukebox header strong,.pista span {min-width:0;flex:1;overflow-wrap:anywhere}
+.jukebox header strong {color:var(--laton)}
+.jukebox.mini {width:min(20rem,94vw);top:auto;bottom:.8rem}
+.jukebox.mini header button {display:none}
+.visor iframe {display:block;border:0;min-height:200px;width:100%}
+.visor {margin:.45rem 0}
+.sonido input {flex:1;min-width:4rem;padding:0;accent-color:var(--musgo)}
+.musica-controles,.musica-controles form {display:grid;grid-template-columns:minmax(0,1fr);gap:.55rem}
+.musica-controles {margin-top:.6rem}
+.musica-controles a {color:var(--sakura)}
+.musica-controles input,.musica-controles select {min-width:0;width:100%;color-scheme:dark}
+.musica-controles option {background:var(--panel)}
+.canciones {max-height:13rem;overflow:auto}
+.pista {padding:.55rem 0;border-top:1px solid #b98a3e66;flex-wrap:wrap}
+.pista span {min-width:5rem}
+@media(max-width:1000px){
+ #vista-login {grid-template-columns:minmax(0,30rem);padding:1rem}
+ #vista-login .portada {grid-row:1}
+ #musica-inicio {grid-row:2}
+ .jukebox {left:2.5vw}
+}

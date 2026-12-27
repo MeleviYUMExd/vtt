@@ -15,12 +15,19 @@
 
   <!-- VISTA: LOGIN -->
   <main id="vista-login" class="vista" hidden>
+    <aside class="ala origen">
+      <small>✦ CRÓNICAS DE YUME</small>
+      <h2>¿Cómo nació el proyecto?</h2>
+      <p>El Dado nació entre amigos. Queríamos vivir mil aventuras en una mesa virtual y las que conocíamos se nos quedaban cortas. Bueno… de algunas ni sabíamos que existían, xd.</p>
+      <p>Así que hicimos la nuestra. La idea era jugar rol de Touhou y terminamos con partidas que van desde JoJo’s hasta Godzilla.</p>
+      <img src="assets/tablero-dia.png" alt="Una de nuestras mesas de juego">
+    </aside>
     <section class="portada">
       <h1>Mesa de rol</h1>
       <p class="sub">Entra con tu nombre y el código de 4 caracteres de la sala.</p>
       <form id="form-login" autocomplete="off">
         <label>Tu nombre
-          <input id="in-nombre" maxlength="20" required placeholder="Ej. Aldric">
+          <input id="in-nombre" maxlength="20" required placeholder="Nombre del personaje">
         </label>
         <label>Código de sala
           <input id="in-codigo" maxlength="4" required placeholder="X9K2" class="codigo">
@@ -32,9 +39,15 @@
         <p class="ayuda">Si creas la sala, tú serás el Loremaster.</p>
       </form>
       <details><summary>Historia de la mesa</summary><p>Al caer la noche en Gensokyo, cada viajero deja una marca sobre la madera. El Loremaster abre el mapa y la siguiente tirada decide por dónde continúa el viaje.</p><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/tablero-dia.png"><img src="assets/tablero.gif" alt="Vista del tablero de día y de noche con una pieza de viajero" width="480" height="250" style="max-width:100%;height:auto"></picture></details>
+      <details><summary>Cambiar fondo de portada</summary>
+        <p class="ayuda">Solo en este dispositivo</p>
+        <input id="portada-imagen" aria-label="Elegir fondo" type="file" accept="image/jpeg,image/png,image/webp">
+        <button class="btn chico" id="portada-restaurar">Restablecer fondo</button>
+      </details>
       <button type="button" id="restaurar-portada" class="btn chico">Restaurar partida</button>
       <p class="credito">Proyecto de Melevi para YUME</p>
     </section>
+    <aside class="ala" id="musica-inicio"><small>♫ MÚSICA DE LA MESA</small><h2>Playlist</h2></aside>
   </main>
 
   <!-- VISTA: ESPERA -->
@@ -52,6 +65,7 @@
     <header class="barra">
       <div class="barra-izq">
         <span class="marca">Mesa de rol</span>
+        <button id="playlist" class="btn chico">Playlist</button>
         <button id="btn-vista-movil" class="btn chico" aria-pressed="false">Ver fichas</button>
         <span class="sala-tag">Sala <strong id="juego-codigo"></strong></span>
         <span id="juego-rol" class="insignia"></span>

@@ -262,6 +262,14 @@ service cloud.firestore {
         allow delete: if esAdmin(codigo);
       }
 
+      match /musica/estado {
+        allow read: if esAdmin(codigo) || esMiembro(codigo);
+        allow create, update: if esAdmin(codigo)
+          && request.resource.data.keys().hasOnly(['cola','actual'])
+          && request.resource.data.get('cola',[]) is list
+          && (request.resource.data.get('actual',null) == null || request.resource.data.actual is map);
+      }
+
       match /ruletas/{rid} {
         allow read: if esAdmin(codigo) || esMiembro(codigo);
         allow create, update: if (esAdmin(codigo) || esMiembro(codigo))

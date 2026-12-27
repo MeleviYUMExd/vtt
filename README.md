@@ -65,3 +65,9 @@ Get-ChildItem tests -Filter *.test.mjs | ForEach-Object {
 ```
 
 Las pruebas locales cubren lógica de juego, eventos de selección y permisos de la interfaz, CSV y el recorrido de exportación y restauración con un adaptador en memoria. Para validar la instalación de Firebase abre dos sesiones y comprueba que el jugador mueve y borra su token, que la pieza ajena sigue en el mapa, que una habilidad y una cantidad se actualizan en ambas pantallas y que las reglas publicadas corresponden a esta versión.
+
+## Portada y Playlist
+
+La portada propone uno de cuatro nombres editables. El código y las invitaciones se mantienen. El fondo de portada y la cola personal se guardan en el navegador. En los enlaces con vídeo y lista puedes elegir solo la canción.
+
+En la barra superior, abre Playlist. El Loremaster y sus colaboradores pueden añadir las listas de portada, pegar enlaces o elegir una pista para la sala. La cola y las órdenes se guardan en salas/{codigo}/musica/estado. Usa los botones de Playlist para los cambios compartidos. El volumen y el silencio son locales. Cerrar la cola deja visible el reproductor compacto. Si el navegador bloquea el audio, pulsa Escuchar. YouTube puede limitar vídeos, listas privadas o reproducción insertada. La sincronización es aproximada y puede variar por anuncios y conexión. La música no se incluye en el respaldo de campaña.

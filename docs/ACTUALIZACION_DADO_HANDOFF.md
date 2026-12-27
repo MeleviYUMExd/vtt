@@ -82,3 +82,7 @@ Se conserva el formato de respaldo v1. `reglas` es una columna JSON opcional al 
 Antes de publicar, conserva una copia de las reglas vigentes de Firebase y compáralas con `firestore.rules`. Si hay cambios ajenos, intégralos antes de reemplazar nada. Publica las reglas de la sala en **Firestore Database → Reglas**. Después envía la revisión de código a GitHub y verifica el despliegue de Pages. Son dos despliegues separados. Con las reglas antiguas, Firestore puede rechazar los nuevos campos y permitir edición del catálogo a los jugadores.
 
 Comprueba en una sala de prueba que una raza con Fuerza +3 convierte una tirada de 2 en 5, que un límite de 23 aparece como 23, que la recarga mantiene la fuerza en 5 y que el jugador ve la ficha sin controles administrativos. Exporta la sala antes de tocar una campaña en uso.
+
+## Miniactualización de portada y música
+
+Base de35618. index.html, css/tema.css, src/main.js, src/playlist.js y src/youtube.js incorporan historia, sugerencias de nombre, fondo local y reproductor IFrame de YouTube. Publicar firestore.rules para habilitar musica/estado. No requiere migración. Las 23 pruebas Node pasaron. Se comprobaron importación, reproducción compartida, pausa y silencio individual con dos sesiones en emulador y un doble local del reproductor. Falta comprobar audio real, restricciones de inserción y latencia en Pages.
