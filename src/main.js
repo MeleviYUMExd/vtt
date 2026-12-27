@@ -1,3 +1,4 @@
+import {misFondos,fondosVisibles} from "./preferencias.js";
 import {iniciarMusica, conectarMusica} from "./playlist.js";
 import {editorAvanzado,fondos} from "./avanzado.js";
 import { asegurarSesion } from "./firebase.js";
@@ -140,13 +141,7 @@ async function entrarASala(codigo) {
           estado.configSala = sala?.config ?? {};
           $("#btn-reanudar").hidden = !(estado.puedeAdministrar && estado.configSala.turnosEnEspera);
           refrescarTurnos();
-          const fondo = estado.configSala.fondoGeneral;
-          const juego = $("#vista-juego");
-          juego.classList.toggle("personalizado",!!fondo);
-          juego.style.setProperty("--imagen-mesa",fondo ? "url("+JSON.stringify(fondo)+")" : "none");
-          ponerPaisaje(estado.configSala.paisajeUrl);
-          ponerFondo(sala?.config?.fondoUrl);
-          ponerRectFondo(sala?.config?.fondoRect);
+          aplicarFondos();
         },
           (e) => toast(traducirError(e), "error"))
       );
@@ -226,14 +221,26 @@ function pintarEspera(yo) {
 $("#btn-espera-salir").addEventListener("click", salir);
 
 /* ---------- JUEGO ---------- */
+function aplicarFondos(){
+  const config=fondosVisibles(estado.configSala??{});
+  permitirEdicion(estado.puedeAdministrar&&!misFondos().fondoUrl);
+  const fondo = config.fondoGeneral;
+  const juego = $("#vista-juego");
+  juego.classList.toggle("personalizado",!!fondo);
+  juego.style.setProperty("--imagen-mesa",fondo ? "url("+JSON.stringify(fondo)+")" : "none");
+  ponerPaisaje(config.paisajeUrl);
+  ponerFondo(config.fondoUrl);
+  ponerRectFondo(config.fondoRect);
+}
+document.addEventListener("vtt:fondos",aplicarFondos);
 function pintarCabecera() {
   $("#juego-codigo").textContent = estado.codigo;
   $("#juego-rol").textContent = estado.esLoremaster ? "Loremaster" : estado.esSubLoremaster ? "Sub-Loremaster" : "Jugador";
   configurarUsuario(estado.uid, estado.puedeAdministrar);
-  permitirEdicion(estado.puedeAdministrar);
+  aplicarFondos();
   for (const id of ["#control-dueno", "#btn-entregar-token", "#btn-archivos", "#btn-cupo", "#btn-avanzado"]) $(id).hidden = !estado.puedeAdministrar;
   $("#btn-reanudar").hidden = !(estado.puedeAdministrar && estado.configSala?.turnosEnEspera);
-  $("#btn-fondo").hidden = !estado.puedeAdministrar;
+  $("#btn-fondo").hidden = false;
   $("#panel-espera").hidden = !estado.puedeAdministrar;
   $("#btn-nuevo-pj").hidden = !estado.puedeAdministrar || !$("#form-pj").hidden;
 }

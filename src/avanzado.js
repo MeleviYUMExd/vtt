@@ -1,3 +1,4 @@
+import {misFondos,recordarFondo} from "./preferencias.js";
 import {h,traducirError} from "./utils.js";
 import {estado} from "./state.js";
 import {CATEGORIAS,entradasDe,crearEntrada,borrarEntrada,actualizarEntrada} from "./compendio.js";
@@ -9,7 +10,7 @@ import {elegirArchivo,subirImagen,PARA_FONDO} from "./upload.js";
 import {cambiarFondo} from "./rooms.js";
 
 const boton=(t,fn)=>h("button",{type:"button",class:"btn chico",onclick:fn},t);
-function ventana(titulo){
+function ventana(titulo,personal=false){
   const d=h("dialog",{class:"archivos panel gestion","aria-label":titulo});
   const aviso=h("p",{role:"status"});
   const cerrar=()=>d.close();
@@ -23,7 +24,7 @@ function ventana(titulo){
   const codigo=estado.codigo;
   function tarea(fn){
     return async()=>{
-      if(d.inert||!d.open||!estado.puedeAdministrar||codigo!==estado.codigo)return;
+      if(d.inert||!d.open||(!personal&&!estado.puedeAdministrar)||codigo!==estado.codigo)return;
       d.inert=true;aviso.textContent="Procesando…";
       try{await fn();aviso.textContent="Guardado.";}
       catch(e){aviso.textContent=traducirError(e);}
@@ -139,12 +140,15 @@ export function editorAvanzado(){
   filtro.onchange=()=>cargar(filtro.value);buscar.oninput=filtrar;cargar(tipo);
 }
 
-export function fondos(){
-  if(!estado.puedeAdministrar)return;
-  const {d,tarea,codigo}=ventana("Cambiar fondo");
+export function fondos(compartido=false){
+  compartido=compartido===true && estado.puedeAdministrar;
+  const {d,tarea,codigo}=ventana(compartido?"Fondos de la sala":"Mis fondos",!compartido);
+  d.append(h("small",{},compartido?"Para todos en esta sala. Las preferencias personales tienen prioridad.":"Solo para ti en todas las salas de este navegador. Restablecer muestra el fondo de la sala."));
+  if(estado.puedeAdministrar)d.append(boton(compartido?"Mis fondos":"Editar fondos compartidos",()=>{d.close();fondos(!compartido);}));
+
   d.classList.add("fondos");
   for(const [campo,titulo] of [["paisajeUrl","Paisaje · cielo y pasto"],["fondoGeneral","Interfaz y panel Datos"],["fondoUrl","Mapa sobre el paisaje"]]){
-    const valor=estado.configSala?.[campo]??"";
+    const valor=(compartido?estado.configSala:misFondos())?.[campo]??"";
     const url=h("input",{type:"url",placeholder:"https://…",value:valor,"aria-label":"URL de "+titulo});
     const imagen=h("img",{alt:"Vista previa",hidden:!valor,...(valor?{src:valor}:{})});
     async function aplicar(texto){
@@ -154,8 +158,9 @@ export function fondos(){
         const prueba=new Image();prueba.src=ruta;
         try{await prueba.decode();}catch{throw Error("La imagen no se pudo abrir.");}
       }
-      if(!d.open||estado.codigo!==codigo||!estado.puedeAdministrar)return;
-      await cambiarFondo(codigo,ruta,campo==="paisajeUrl"?campo:campo==="fondoGeneral");
+      if(!d.open||estado.codigo!==codigo||(compartido&&!estado.puedeAdministrar))return;
+      if(!compartido)recordarFondo(campo,ruta);
+      else await cambiarFondo(codigo,ruta,campo==="paisajeUrl"?campo:campo==="fondoGeneral");
       url.value=ruta;imagen.hidden=!ruta;if(ruta)imagen.src=ruta;else imagen.removeAttribute("src");
     }
     const subir=boton("Subir imagen",tarea(async()=>{
@@ -165,6 +170,7 @@ export function fondos(){
     subir.classList.add("primario");
     d.append(h("section",{},h("h3",{},titulo),
       h("div",{class:"fila"},subir,boton("Restablecer",tarea(()=>aplicar("")))),
+      !compartido && estado.configSala?.[campo] ? boton("Usar el de esta sala en todas",tarea(()=>aplicar(estado.configSala[campo]))) : null,
       imagen,h("details",{},h("summary",{},"Usar enlace"),url,
         boton("Aplicar URL",tarea(()=>{if(!url.value.trim())throw Error("Escribe una URL.");return aplicar(url.value);})))));
   }

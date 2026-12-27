@@ -121,7 +121,7 @@ function agregar(items){
   return cambiar(({cola})=>({cola:[...new Map([...cola,...items].map(x=>[clave(x),x])).values()]}));
 }
 const formulario=h("form");
-const importar=btn("Añadir mis listas de portada",()=>agregar(personal));
+const importar=btn("Compartir mis listas con esta sala",()=>agregar(personal));
 function pintar(){
   formulario.hidden=!admin();
   importar.hidden=!sala||!admin()||!personal.length;
@@ -134,7 +134,13 @@ function pintar(){
     admin()?btn("Reproducir",()=>emitir(item)):null,
     admin()?btn("Quitar",()=>cambiar(datos=>({cola:datos.cola.filter(x=>clave(x)!==clave(item)),
       ...(datos.actual&&clave(datos.actual)===clave(item)?{actual:null}:{})}))):null)));
-  if(!cola.length)lista.append(h("small",{},admin()?"Añade canciones o listas de YouTube.":"Esperando la selección del Loremaster."));
+  if(sala&&personal.length){
+    lista.append(h("strong",{},"Mis listas del menú · privadas"));
+    for(const x of personal)lista.append(h("div",{class:"pista"},h("span",{},x.nombre),
+      admin()?btn("Reproducir en sala",()=>emitir(x)):null,
+      h("a",{target:"_blank",rel:"noopener noreferrer",href:"https://www.youtube.com/"+(x.tipo==="lista"?"playlist?list=":"watch?v=")+encodeURIComponent(x.id)},"YouTube ↗")));
+  }
+  if(!cola.length&&!personal.length)lista.append(h("small",{},admin()?"Añade canciones o listas de YouTube.":"Esperando la selección del Loremaster."));
 }
 export function iniciarMusica(){
   const nombres=["Sir.Boncrack","Guillermina","Koissteton","Cedrick Luke"];
