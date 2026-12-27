@@ -258,3 +258,6 @@ dialog.archivos::backdrop {background:#0009}
 @media(max-width:380px){.par-reglas{grid-template-columns:minmax(0,1fr)}}
 .fila-vinculo {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem}
 .valores-vinculados {font-size:.82rem;color:var(--musgo);margin:-.25rem 0 .25rem;text-align:right;overflow-wrap:anywhere}
+#lista-mesa li {flex-wrap:wrap}
+#lista-mesa .acciones {gap:.35rem}
+#lista-mesa .nombre {overflow-wrap:anywhere;min-width:0}

@@ -4,13 +4,17 @@ service cloud.firestore {
 
     function logueado() { return request.auth != null; }
     function salaActual(c) { return get(/databases/$(database)/documents/salas/$(c)).data; }
-    function esLM(c) { return logueado() && salaActual(c).loremasterId == request.auth.uid; }
+    function esTitular(c) { return logueado() && salaActual(c).loremasterId == request.auth.uid; }
     function miFicha(c) { return get(/databases/$(database)/documents/salas/$(c)/jugadores/$(request.auth.uid)); }
     function esMiembro(c) {
       return logueado()
         && exists(/databases/$(database)/documents/salas/$(c)/jugadores/$(request.auth.uid))
         && miFicha(c).data.get('reasignandoA', '') == ''
         && miFicha(c).data.estado in ['activo', 'pausa'];
+    }
+
+    function esAdmin(c) {
+      return esTitular(c) || (esMiembro(c) && miFicha(c).data.get('subLoremaster', false) == true);
     }
 
     function statValida(v) { return v is number && v >= 0 && v <= 15; }
@@ -136,7 +140,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['loremasterId', 'creadaEn', 'version', 'config', 'plazas'])
         && request.resource.data.loremasterId == request.auth.uid;
 
-      allow update: if esLM(codigo) || (logueado()
+      allow update: if (esAdmin(codigo)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['config','plazas'])) || (logueado()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plazas'])
         && request.auth.uid in resource.data.plazas
         && request.resource.data.plazas == resource.data.plazas.removeAll([request.auth.uid])
@@ -144,7 +149,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /jugadores/{uid} {
-        allow read: if logueado() && (uid == request.auth.uid || esLM(codigo) || esMiembro(codigo));
+        allow read: if logueado() && (uid == request.auth.uid || esAdmin(codigo) || esMiembro(codigo));
 
         allow create: if logueado()
           && uid == request.auth.uid
@@ -164,53 +169,69 @@ service cloud.firestore {
               && request.resource.data.estado == 'activo')
           );
 
-        allow update: if esLM(codigo)
-          || (uid == request.auth.uid
-              && resource.data.estado in ['activo', 'pausa']
-              && request.resource.data.estado in ['activo', 'pausa']
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado']));
-
-        allow delete: if esLM(codigo) || (uid == request.auth.uid && resource.data.get('reasignandoA','') == '');
+        function soloPausa() {
+          return resource.data.estado in ['activo','pausa']
+            && request.resource.data.estado in ['activo','pausa']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado']);
+        }
+        function asignarRol() {
+          return esTitular(codigo) && uid != salaActual(codigo).loremasterId
+            && resource.data.estado in ['activo','pausa']
+            && resource.data.get('reasignandoA', '') == ''
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subLoremaster'])
+            && request.resource.data.subLoremaster is bool;
+        }
+        function administrarJugador() {
+          return esAdmin(codigo) && uid != salaActual(codigo).loremasterId
+            && (soloPausa() || (!resource.data.get('subLoremaster', false)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado','reasignandoA'])
+              && request.resource.data.estado in ['activo','pausa','rechazado']));
+        }
+        allow update: if asignarRol() || administrarJugador()
+          || (logueado() && uid == request.auth.uid && soloPausa());
+        allow delete: if logueado() && uid != salaActual(codigo).loremasterId
+          && !resource.data.get('subLoremaster', false)
+          && (esAdmin(codigo) || (uid == request.auth.uid && resource.data.get('reasignandoA','') == ''));
       }
 
       match /personajes/{personajeId} {
-        allow read: if esLM(codigo) || esMiembro(codigo);
-        allow create: if esLM(codigo) && personajeValido(request.resource.data);
-        allow update: if esLM(codigo) && personajeValido(request.resource.data);
-        allow delete: if esLM(codigo) || (esMiembro(codigo) && resource.data.meta.duenoUid == request.auth.uid);
+        allow read: if esAdmin(codigo) || esMiembro(codigo);
+        allow create: if esAdmin(codigo) && personajeValido(request.resource.data);
+        allow update: if esAdmin(codigo) && personajeValido(request.resource.data);
+        allow delete: if esAdmin(codigo) || (esMiembro(codigo) && resource.data.meta.duenoUid == request.auth.uid);
       }
 
       match /tokens/{tokenId} {
-        allow read: if esLM(codigo) || esMiembro(codigo);
+        allow read: if esAdmin(codigo) || esMiembro(codigo);
 
         allow create: if tokenValido(request.resource.data)
-          && (esLM(codigo)
+          && (esAdmin(codigo)
               || (esMiembro(codigo) && request.resource.data.duenoUid == request.auth.uid));
 
         allow update: if tokenValido(request.resource.data)
-          && (esLM(codigo)
+          && (esAdmin(codigo)
               || (esMiembro(codigo)
                   && resource.data.duenoUid == request.auth.uid
                   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'y', 'tam'])));
 
-        allow delete: if esLM(codigo) || (esMiembro(codigo) && resource.data.duenoUid == request.auth.uid);
+        allow delete: if esAdmin(codigo) || (esMiembro(codigo) && resource.data.duenoUid == request.auth.uid);
       }
 
       match /archivoJugadores/{id} {
-        allow read: if esLM(codigo);
-        allow create: if esLM(codigo) && salaActual(codigo).config.get('importando', false);
+        allow read: if esAdmin(codigo);
+        allow create: if esAdmin(codigo) && salaActual(codigo).config.get('importando', false);
       }
 
       match /tiradas/{tiradaId} {
-        allow create: if esLM(codigo) && salaActual(codigo).config.get('importando', false)
+        allow create: if esAdmin(codigo) && salaActual(codigo).config.get('importando', false)
           && request.resource.data.keys().hasOnly(['uid','nombre','resultado','creadoEn'])
           && request.resource.data.uid.matches('^hist:.*')
           && request.resource.data.creadoEn is timestamp
           && request.resource.data.resultado is int
           && request.resource.data.resultado >= 1 && request.resource.data.resultado <= 20;
-        allow read: if esLM(codigo) || esMiembro(codigo);
+        allow read: if esAdmin(codigo) || esMiembro(codigo);
         allow create: if tiradaBasica(request.resource.data) && (
-          esLM(codigo)
+          esAdmin(codigo)
           || (esMiembro(codigo) && !hayTurnos(codigo))
           || (esMiembro(codigo) && hayTurnos(codigo)
               && duenoDe(codigo, turnoAntes(codigo).actual) == request.auth.uid
@@ -221,29 +242,29 @@ service cloud.firestore {
       }
 
       match /turnos/{docId} {
-        allow read: if esLM(codigo) || esMiembro(codigo);
-        allow create: if esLM(codigo) && turnosValidos(request.resource.data);
-        allow update: if (esLM(codigo) && turnosValidos(request.resource.data))
+        allow read: if esAdmin(codigo) || esMiembro(codigo);
+        allow create: if esAdmin(codigo) && turnosValidos(request.resource.data);
+        allow update: if (esAdmin(codigo) && turnosValidos(request.resource.data))
           || (esMiembro(codigo)
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tiradasRestantes'])
               && resource.data.tiradasRestantes >= 1
               && request.resource.data.tiradasRestantes == resource.data.tiradasRestantes - 1
               && duenoDe(codigo, resource.data.actual) == request.auth.uid);
-        allow delete: if esLM(codigo);
+        allow delete: if esAdmin(codigo);
       }
 
       match /compendio/{entradaId} {
-        allow read: if esLM(codigo) || esMiembro(codigo);
-        allow create: if esLM(codigo)
+        allow read: if esAdmin(codigo) || esMiembro(codigo);
+        allow create: if esAdmin(codigo)
           && compendioValido(request.resource.data)
           && request.resource.data.creadoPor == request.auth.uid;
-        allow update: if esLM(codigo) && compendioValido(request.resource.data);
-        allow delete: if esLM(codigo);
+        allow update: if esAdmin(codigo) && compendioValido(request.resource.data);
+        allow delete: if esAdmin(codigo);
       }
 
       match /ruletas/{rid} {
-        allow read: if esLM(codigo) || esMiembro(codigo);
-        allow create, update: if (esLM(codigo) || esMiembro(codigo))
+        allow read: if esAdmin(codigo) || esMiembro(codigo);
+        allow create, update: if (esAdmin(codigo) || esMiembro(codigo))
           && ruletaValida(request.resource.data, request.auth.uid);
         allow delete: if false;
       }

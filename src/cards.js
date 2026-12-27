@@ -61,7 +61,7 @@ function asignar(p, uid) {
 }
 
 function filaFlechas(etiqueta, p, campo, valor, tope) {
-  const lm = estado.esLoremaster;
+  const lm = estado.puedeAdministrar;
   return h("div", { class: "fila-stat" },
     h("span", {}, etiqueta),
     h("span", { class: "ajuste" },
@@ -99,7 +99,7 @@ function selectorDueno(p) {
 function filaDueno(p) {
   return h("div", { class: "fila-stat" },
     h("span", {}, "Dueño"),
-    estado.esLoremaster ? selectorDueno(p) : h("span", {}, nombreDe(p.meta?.duenoUid)));
+    estado.puedeAdministrar ? selectorDueno(p) : h("span", {}, nombreDe(p.meta?.duenoUid)));
 }
 
 function crearTarjeta(p) {
@@ -109,7 +109,7 @@ function crearTarjeta(p) {
   const clases = ["tarjeta", muerto ? "muerta" : "", mia ? "mia" : "", turno ? "turno" : ""].filter(Boolean).join(" ");
   const eraDe = p.meta?.duenoAnterior ? ` (era de ${nombreDe(p.meta.duenoAnterior)})` : "";
 
-  const permiteBorrar = estado.esLoremaster || p.meta?.duenoUid === estado.uid;
+  const permiteBorrar = estado.puedeAdministrar || p.meta?.duenoUid === estado.uid;
   return h("li", { class: clases, tabindex: 0, "data-ficha": p.id,
     onclick: ev => { if (!ev.target.closest("button,select,input")) ev.currentTarget.focus(); },
     onkeydown: ev => {
@@ -131,7 +131,7 @@ function crearTarjeta(p) {
     fila("Inventario", inventarioActual(p.inventario).map(o => o.nombre + " ×" + o.cantidad).join(", ") || "Vacío"),
     muerto ? null : filaDueno(p),
     muerto ? h("em", {}, `Muerto${eraDe}`) : null,
-    estado.esLoremaster
+    estado.puedeAdministrar
       ? h("div", { class: "acciones" },
           h("button", { class: "btn chico primario", onclick: () => abrirEditor(p.id) }, "Editar personaje"),
           h("button", { class: "btn chico", onclick: () => renombrar(p) }, "Renombrar"),

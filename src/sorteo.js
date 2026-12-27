@@ -16,7 +16,7 @@ function enPartida() {
   const codigo = estado.codigo;
   function enSala(fn) {
     return (...args) => {
-      if (!codigo || estado.codigo !== codigo || !estado.esLoremaster) throw new Error("Se cerró la sala del sorteo.");
+      if (!codigo || estado.codigo !== codigo || !estado.puedeAdministrar) throw new Error("Se cerró la sala del sorteo.");
       return fn(...args);
     };
   }

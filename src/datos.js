@@ -42,6 +42,11 @@ export function iniciarDatos(contenedor) {
       h("button", { class: "btn chico", onclick: alternar }, "✕")),
     cuerpo);
   contenedor.append(menu, centrar, panel);
+  document.addEventListener("vtt:permisos", () => {
+    editando = null;
+    volverFicha = false;
+    pintar();
+  });
 }
 
 export function conectarDatos(codigo, uid) {
@@ -52,7 +57,7 @@ export function conectarDatos(codigo, uid) {
 }
 
 export function abrirBase(categoria) {
-  if (!estado.esLoremaster) return;
+  if (!estado.puedeAdministrar) return;
   volverFicha = true;
   if (matchMedia("(max-width:800px)").matches && document.querySelector("#vista-juego").classList.contains("movil-fichas")) {
     document.querySelector("#btn-vista-movil").click();
@@ -90,8 +95,8 @@ function pintar(desdeSnapshot = false) {
       }, CATEGORIAS[c]))),
     h("div", { class: "datos-barra" },
       tab === "objetos" ? null : h("button", { class: "btn chico primario", disabled: lista.length ? false : "", onclick: () => girar(tab) }, "🎡 Girar ruleta"),
-      estado.esLoremaster ? h("button", { class: "btn chico", onclick: () => { editando = "nuevo"; pintar(); } }, "+ Añadir") : null),
-    estado.esLoremaster && editando ? formulario(lista) : null,
+      estado.puedeAdministrar ? h("button", { class: "btn chico", onclick: () => { editando = "nuevo"; pintar(); } }, "+ Añadir") : null),
+    estado.puedeAdministrar && editando ? formulario(lista) : null,
     h("ul", { class: "lista datos-lista" },
       ...(lista.length ? lista.map(fila) : [h("li", { class: "vacio" }, "Aún no hay entradas")]))
   );
@@ -105,7 +110,7 @@ function fila(e) {
       e.estadisticas?.length ? h("small", {class:"resumen-reglas"}, e.estadisticas.map(etiquetaStat).join(" · ")) : null,
       e.descripcion ? h("small", {}, e.descripcion) : null,
       e.subOpciones?.length ? h("small", { class: "dato-sub" }, "Ruleta extra: " + e.subOpciones.join(", ")) : null),
-    estado.esLoremaster ? h("span", { class: "acciones" },
+    estado.puedeAdministrar ? h("span", { class: "acciones" },
       h("button", { class: "btn chico", title: "Editar", onclick: () => { editando = e.id; pintar(); } }, "✎"),
       h("button", { class: "btn chico peligro", title: "Borrar", onclick: () => quitar(e) }, "🗑")) : null);
 }
@@ -126,7 +131,7 @@ function formulario(lista) {
     class: "datos-form",
     onsubmit: async (ev) => {
       ev.preventDefault();
-      if (!estado.esLoremaster || estado.codigo !== codigoSala) return;
+      if (!estado.puedeAdministrar || estado.codigo !== codigoSala) return;
       const datos = {
         categoria: tab,
         nombre: nom.value,
@@ -155,7 +160,7 @@ function formulario(lista) {
 }
 
 async function quitar(e) {
-  if (!estado.esLoremaster || estado.codigo !== codigoSala) return;
+  if (!estado.puedeAdministrar || estado.codigo !== codigoSala) return;
   const vinculada = entradasDe("razas").find(r => idsBasicas(r).includes(e.id));
   if (vinculada) return toast("Cambia primero las habilidades básicas de " + vinculada.nombre + ".", "error");
   if (!confirm(`¿Borrar "${e.nombre}" para todos?`)) return;

@@ -3,7 +3,12 @@ export const estado = {
   uid: null,
   codigo: null,
   yo: null,            // mi documento en jugadores/{uid}
-  esLoremaster: false,
+  esLoremaster: false, // Solo el titular, según salas/{codigo}.loremasterId.
+  get esSubLoremaster() {
+    return !this.esLoremaster && this.yo?.subLoremaster === true &&
+      !this.yo.reasignandoA && ["activo","pausa"].includes(this.yo.estado);
+  },
+  get puedeAdministrar() { return this.esLoremaster || this.esSubLoremaster; },
   jugadores: [],
   personajes: [],
   configSala: null,

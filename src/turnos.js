@@ -54,7 +54,7 @@ export function iniciarTurnos(codigo) {
 
 export async function sincronizarCola(codigo) {
   const t = estado.turnos;
-  if (!vigente(t) || !estado.esLoremaster || !estado.configSala || estado.configSala.turnosEnEspera || !estado.personajesListos || estado.jugadores.length === 0) return;
+  if (!vigente(t) || !estado.puedeAdministrar || !estado.configSala || estado.configSala.turnosEnEspera || !estado.personajesListos || estado.jugadores.length === 0) return;
 
   const ids = elegibles(estado.personajes, estado.jugadores);
   if (!ids.length) {
@@ -123,7 +123,7 @@ export function alternarAfk(codigo, jugador) {
 export function puedeTirarAhora() {
   if (estado.configSala?.turnosEnEspera) return false;
   return puedeTirar(estado.turnos, {
-    esLM: estado.esLoremaster,
+    esLM: estado.puedeAdministrar,
     uid: estado.uid,
     duenoActual: personajeActual()?.meta?.duenoUid ?? null
   });
@@ -138,7 +138,7 @@ export async function tirarD20(codigo) {
   const nombre = esSuTurno ? actual.nombre : estado.yo.nombre;
   const resultado = tirarDado(20);
 
-  const libre = !t || (estado.esLoremaster && t.infinitas);
+  const libre = !t || (estado.puedeAdministrar && t.infinitas);
   if (libre) {
     await registrarTirada(codigo, estado.uid, nombre, resultado);
     return { nombre, resultado };
@@ -160,7 +160,7 @@ export async function tirarD20(codigo) {
 
 export function pintarBarraTurnos() {
   const t = estado.turnos;
-  const lm = estado.esLoremaster;
+  const lm = estado.puedeAdministrar;
   const ok = vigente(t);
 
   $("#barra-turnos").hidden = false;

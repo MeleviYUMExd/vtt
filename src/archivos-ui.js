@@ -26,6 +26,7 @@ async function abrirArchivo(f) {
 }
 
 export function abrirArchivos(entrar, soloPartida=false) {
+  if (!soloPartida && !estado.puedeAdministrar) return;
   const codigo=estado.codigo, uid=estado.uid;
   const nombre=estado.yo?.nombre || document.querySelector("#in-nombre").value.trim().slice(0,20);
   if (!uid) throw new Error("Espera a que termine el inicio de sesión.");
@@ -87,6 +88,15 @@ export function abrirArchivos(entrar, soloPartida=false) {
     boton("Vista previa",previsualizar),salida,confirmar,
     h("button",{class:"btn chico",onclick:()=>panel.close()},"Cerrar"));
   panel.addEventListener("cancel",ev=>{if(trabajando)ev.preventDefault();});
-  panel.addEventListener("close",()=>panel.remove(),{once:true});
+  const quitar = () => panel.close();
+  if (!soloPartida) {
+    document.addEventListener("vtt:permisos",quitar);
+    document.addEventListener("vtt:salir",quitar);
+  }
+  panel.addEventListener("close",()=>{
+    document.removeEventListener("vtt:permisos",quitar);
+    document.removeEventListener("vtt:salir",quitar);
+    panel.remove();
+  },{once:true});
   document.body.append(panel);panel.showModal();
 }

@@ -30,7 +30,7 @@ export function validarPartida(p) {
   exigir(rect == null || (objeto(rect) && [rect.x,rect.y,rect.w,rect.h].every(Number.isFinite) && rect.w>0 && rect.h>0), "Rectángulo de fondo inválido.");
   exigir(entero(p.config.cupo ?? 8,1,100), "Cupo inválido.");
   const usuarios = revisarLista(p.jugadores,"jugadores",j=>{
-    exigir(nombre(j.nombre,30) && ["esperando","activo","pausa","rechazado","historico"].includes(j.estado) && typeof j.esLoremaster === "boolean" && (j.creadoEn == null || fecha(j.creadoEn)), "Participante inválido.");
+    exigir(nombre(j.nombre,30) && ["esperando","activo","pausa","rechazado","historico"].includes(j.estado) && typeof j.esLoremaster === "boolean" && typeof (j.subLoremaster ?? false) === "boolean" && (j.creadoEn == null || fecha(j.creadoEn)), "Participante inválido.");
   });
   const autor = id => id == null || usuarios.has(id);
   const catalogo = validarBase(p.compendio);
@@ -83,7 +83,7 @@ export function prepararPartida(sala, datos) {
   }
   function registrar(uid,j) {
     const id=alias(uid,j.nombre);
-    Object.assign(usuarios.find(x=>x.id===id), {nombre:j.nombre, estado:j.estado, esLoremaster:!!j.esLoremaster, creadoEn:j.creadoEn ? fechaPortable(j.creadoEn) : null});
+    Object.assign(usuarios.find(x=>x.id===id), {nombre:j.nombre, estado:j.estado, esLoremaster:!!j.esLoremaster, ...(j.subLoremaster ? {subLoremaster:true} : {}), creadoEn:j.creadoEn ? fechaPortable(j.creadoEn) : null});
   }
   for (const j of datos.jugadores) registrar(j.id,j);
   for (const j of datos.archivoJugadores) registrar("hist:" + j.id,j);

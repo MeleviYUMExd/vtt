@@ -25,7 +25,7 @@ function opciones(sel, filas, vacia) {
 }
 export function abrirEditor(id) {
   cerrarEditor();
-  if (!estado.esLoremaster) return;
+  if (!estado.puedeAdministrar) return;
   const codigo = estado.codigo;
   const pj = () => estado.personajes.find(p => p.id === id);
   const select = () => h("select");
@@ -51,7 +51,7 @@ export function abrirEditor(id) {
   }
   function actualizar() {
     const p = pj();
-    if (!p || estado.codigo !== codigo || !estado.esLoremaster) return cerrarEditor();
+    if (!p || estado.codigo !== codigo || !estado.puedeAdministrar) return cerrarEditor();
     titulo.textContent = "Editar · " + p.nombre;
     const inv = inventarioActual(p.inventario);
     resumen.textContent = "Inventario " + inv.length + "/10 · Raza: " + nombreRaza(p.raza) + " · " + resumenReglas(p.raza);
@@ -71,7 +71,7 @@ export function abrirEditor(id) {
   }
   function ejecutar(op) {
     return async () => {
-      if (ocupado || estado.codigo !== codigo || !estado.esLoremaster) return;
+      if (ocupado || estado.codigo !== codigo || !estado.puedeAdministrar) return;
       ocupado = true;
       try {
         await cambiarFicha(codigo,id,op());

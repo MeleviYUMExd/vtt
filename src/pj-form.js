@@ -106,7 +106,7 @@ export function iniciarFormPj() {
     bloquear(false);
     form.reset();
     form.hidden = true;
-    nuevo.hidden = !estado.esLoremaster;
+    nuevo.hidden = !estado.puedeAdministrar;
     razaSel.value = sub.value = "";
     modo.value = "azar";
     for (const f of filas) f.hab.value = f.variante.value = "";
@@ -119,9 +119,10 @@ export function iniciarFormPj() {
   modo.onchange = actualizarCatalogo;
   document.addEventListener("vtt:compendio", actualizarCatalogo);
   document.addEventListener("vtt:salir", cerrar);
+  document.addEventListener("vtt:permisos", cerrar);
   cancelar.onclick = cerrar;
   nuevo.onclick = () => {
-    if (!estado.esLoremaster) return;
+    if (!estado.puedeAdministrar) return;
     cerrar();
     form.hidden = false;
     nuevo.hidden = true;
@@ -137,11 +138,11 @@ export function iniciarFormPj() {
   };
 
   async function avanzar(guardarFicha) {
-    if (!estado.esLoremaster || ocupado || form.hidden) return;
+    if (!estado.puedeAdministrar || ocupado || form.hidden) return;
     const texto = nombre.value.trim();
     if (!texto) return toast("Escribe primero el nombre del personaje.", "error");
     const actual = sesion, codigo = estado.codigo;
-    const vigente = () => actual === sesion && codigo === estado.codigo && estado.esLoremaster;
+    const vigente = () => actual === sesion && codigo === estado.codigo && estado.puedeAdministrar;
     bloquear(true);
     try {
       if (guardarFicha && resultado) {

@@ -80,6 +80,20 @@ export function registrarTirada(codigo, uid, nombre, resultado) {
   return setDoc(ref, { uid, nombre, resultado, creadoEn: serverTimestamp() });
 }
 
+// El servidor contrasta el UID autenticado con el titular inmutable.
+export async function cambiarSubLoremaster(codigo,uid,activo) {
+  if (typeof activo !== "boolean") throw new Error("Rol inválido.");
+  return runTransaction(db, async tx => {
+    const sala = await tx.get(salaRef(codigo));
+    const ref = jugRef(codigo,uid);
+    const j = (await tx.get(ref)).data();
+    if (!j || uid === sala.data().loremasterId || !["activo","pausa"].includes(j.estado) || j.reasignandoA) {
+      throw new Error("Selecciona un participante admitido.");
+    }
+    tx.update(ref,{subLoremaster:activo});
+  });
+}
+
 export async function admitir(codigo,uid) {
   const sala = salaRef(codigo);
   const previo = await getDoc(sala);
@@ -119,7 +133,7 @@ export async function cambiarCuenta(codigo,anterior,nuevo) {
   // con el mismo destino continúa incluso si se interrumpió entre lotes.
   await runTransaction(db,async tx=>{
     const s=await tx.get(salaRef(codigo)), viejo=await tx.get(jugRef(codigo,anterior)), siguiente=await tx.get(jugRef(codigo,nuevo));
-    if (!viejo.exists() || anterior===s.data().loremasterId || !["activo","pausa"].includes(siguiente.data()?.estado) || siguiente.data()?.reasignandoA) throw new Error("Verifica el origen y la cuenta nueva.");
+    if (!viejo.exists() || viejo.data().subLoremaster || anterior===s.data().loremasterId || !["activo","pausa"].includes(siguiente.data()?.estado) || siguiente.data()?.reasignandoA) throw new Error("Verifica el origen y la cuenta nueva.");
     if(viejo.data().reasignandoA && viejo.data().reasignandoA!==nuevo) throw new Error("Hay una reasignación pendiente a otra cuenta.");
     tx.update(jugRef(codigo,anterior),{reasignandoA:nuevo});
   });

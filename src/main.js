@@ -100,8 +100,15 @@ async function entrarASala(codigo) {
       history.replaceState(null, "", location.pathname);
       return mostrarLogin();
     }
+    const antes = estado.puedeAdministrar;
     estado.yo = yo;
-    estado.esLoremaster = yo.esLoremaster === true;
+    estado.esLoremaster = sala.loremasterId === estado.uid;
+    const cambioRol = antes !== estado.puedeAdministrar;
+    if (cambioRol) {
+      cerrarEditor();
+      document.dispatchEvent(new Event("vtt:permisos"));
+      if (escuchandoLista) pintarListas(estado.jugadores);
+    }
 
     if (yo.reasignandoA) {
       mostrar("espera"); $("#espera-titulo").textContent="Reasignando cuenta"; $("#espera-texto").textContent="El Loremaster está trasladando tus fichas y tokens."; return;
@@ -122,7 +129,7 @@ async function entrarASala(codigo) {
       estado.desuscribir.push(
         salas.escucharSala(codigo, (sala) => {
           estado.configSala = sala?.config ?? {};
-          $("#btn-reanudar").hidden = !(estado.esLoremaster && estado.configSala.turnosEnEspera);
+          $("#btn-reanudar").hidden = !(estado.puedeAdministrar && estado.configSala.turnosEnEspera);
           refrescarTurnos();
           ponerFondo(sala?.config?.fondoUrl);
           ponerRectFondo(sala?.config?.fondoRect);
@@ -207,13 +214,14 @@ $("#btn-espera-salir").addEventListener("click", salir);
 /* ---------- JUEGO ---------- */
 function pintarCabecera() {
   $("#juego-codigo").textContent = estado.codigo;
-  $("#juego-rol").textContent = estado.esLoremaster ? "Loremaster" : "Jugador";
-  configurarUsuario(estado.uid, estado.esLoremaster);
-  permitirEdicion(estado.esLoremaster);
-  for (const id of ["#control-dueno", "#btn-entregar-token", "#btn-archivos", "#btn-cupo"]) $(id).hidden = !estado.esLoremaster;
-  $("#btn-fondo").hidden = !estado.esLoremaster;
-  $("#panel-espera").hidden = !estado.esLoremaster;
-  $("#btn-nuevo-pj").hidden = !estado.esLoremaster || !$("#form-pj").hidden;
+  $("#juego-rol").textContent = estado.esLoremaster ? "Loremaster" : estado.esSubLoremaster ? "Sub-Loremaster" : "Jugador";
+  configurarUsuario(estado.uid, estado.puedeAdministrar);
+  permitirEdicion(estado.puedeAdministrar);
+  for (const id of ["#control-dueno", "#btn-entregar-token", "#btn-archivos", "#btn-cupo"]) $(id).hidden = !estado.puedeAdministrar;
+  $("#btn-reanudar").hidden = !(estado.puedeAdministrar && estado.configSala?.turnosEnEspera);
+  $("#btn-fondo").hidden = !estado.puedeAdministrar;
+  $("#panel-espera").hidden = !estado.puedeAdministrar;
+  $("#btn-nuevo-pj").hidden = !estado.puedeAdministrar || !$("#form-pj").hidden;
 }
 
 document.addEventListener("vtt:compendio", repintarPersonajes);
@@ -245,19 +253,24 @@ function pintarListas(jugadores) {
     h("li", {},
       h("span", { class: "nombre" },
         h("span", {}, h("span", { class: `punto ${j.estado}` }), j.nombre, j.uid === estado.uid ? " (tú)" : ""),
-        h("small", {}, j.esLoremaster ? "Loremaster" : j.estado === "pausa" ? "En pausa" : "Jugador")),
-      estado.esLoremaster && !j.esLoremaster
+        h("small", {}, (j.esLoremaster ? "Loremaster" : j.subLoremaster ? "Sub-Loremaster" : "Jugador") + (j.estado === "pausa" ? " · En pausa" : ""))),
+      estado.puedeAdministrar && !j.esLoremaster && j.uid !== estado.uid
         ? h("span", { class: "acciones" },
+            estado.esLoremaster ? h("button", { class:"btn chico", onclick:()=>accion(async()=>{
+              const asignar = !j.subLoremaster;
+              if (!confirm((asignar ? "¿Dar permisos de Sub-Loremaster a " : "¿Retirar los permisos de Sub-Loremaster a ") + j.nombre + "?")) return;
+              await salas.cambiarSubLoremaster(estado.codigo,j.uid,asignar);
+            })}, j.subLoremaster ? "Retirar rol" : "Hacer Sub-Loremaster") : null,
             h("button", { class: "btn chico", onclick: () => accion(() => alternarAfk(estado.codigo, j)) }, j.estado === "pausa" ? "Volver" : "AFK"),
-            h("button", {class:"btn chico", onclick:()=>accion(async()=>{
+            j.subLoremaster ? null : h("button", {class:"btn chico", onclick:()=>accion(async()=>{
               const uid=$("#dueno-token").value, destino=jugadores.find(x=>x.uid===uid);
               if (!destino || uid===j.uid) throw new Error("Selecciona la cuenta nueva en «Dueño del token».");
               if (confirm("¿Pasar las fichas y tokens de "+j.nombre+" a "+destino.nombre+" y retirar la cuenta anterior de esta sala?")) await salas.cambiarCuenta(estado.codigo,j.uid,uid);
             })}, "Reasignar cuenta"),
-            h("button", { class: "btn chico peligro", onclick: () => accion(() => salas.expulsar(estado.codigo, j.uid)) }, "Expulsar"))
+            j.subLoremaster ? null : h("button", { class: "btn chico peligro", onclick: () => accion(() => salas.expulsar(estado.codigo, j.uid)) }, "Expulsar"))
         : null)));
 
-  if (estado.esLoremaster) {
+  if (estado.puedeAdministrar) {
     const le = $("#lista-espera");
     le.replaceChildren(...(espera.length ? espera.map((j) =>
       h("li", {},
@@ -319,7 +332,7 @@ $("#btn-entregar-token").addEventListener("click", () => accion(async () => {
 
 $("#btn-token").addEventListener("click", async () => {
   const codigo = estado.codigo;
-  const dueno = estado.esLoremaster ? $("#dueno-token").value : estado.uid;
+  const dueno = estado.puedeAdministrar ? $("#dueno-token").value : estado.uid;
   const archivo = await elegirArchivo();
   if (!archivo) return;
   const nombre = prompt("Nombre del token:", archivo.name.replace(/\.[^.]+$/, ""));
@@ -354,7 +367,7 @@ async function salir() {
   const codigo = estado.codigo;
   try {
     // El Loremaster no borra su ficha al salir: así puede volver a su sala.
-    if (codigo && !estado.esLoremaster) await salas.salirDeSala(codigo, estado.uid);
+    if (codigo && !estado.puedeAdministrar) await salas.salirDeSala(codigo, estado.uid);
   } catch (e) { toast(traducirError(e), "error"); }
   sesion.borrar();
   history.replaceState(null, "", location.pathname);
