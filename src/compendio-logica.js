@@ -1,3 +1,5 @@
+import { reglasRaza } from "./razas.js";
+
 export const CATEGORIAS = {
   razas: "Razas", objetos: "Objetos", spawn: "Spawn", habilidades: "Habilidades"
 };
@@ -27,5 +29,9 @@ export function limpiarEntrada(d = {}) {
   const subOpciones = admiteOpciones ? listaTextos(d.subOpciones, 30) : [];
   const entrada = { categoria: d.categoria, nombre, descripcion, subOpciones };
   if (d.categoria === "habilidades") entrada.niveles = listaTextos(d.niveles, 10);
+  if (d.reglas !== undefined) {
+    if (d.categoria !== "razas") throw new Error("Solo las razas admiten reglas raciales.");
+    entrada.reglas = reglasRaza(d.reglas);
+  }
   return entrada;
 }

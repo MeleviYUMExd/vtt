@@ -1,7 +1,7 @@
 import { estado } from "./state.js";
 import { entradasDe, CATEGORIAS } from "./compendio.js";
 import { girarRuleta, lanzarDados } from "./ruleta.js";
-import { sortearPersonaje as flujo, sortearEntrada, sortearHabilidad, sortearRaza } from "./sorteo-logica.js";
+import { elegirRaza as elegir, prepararHabilidades as preparar, tirarEstadisticas as tirar, sortearPersonaje as flujo, sortearEntrada, sortearHabilidad, sortearRaza } from "./sorteo-logica.js";
 import { valorDado } from "./ruleta-logica.js";
 
 const deps = {
@@ -12,7 +12,7 @@ const deps = {
   rng: Math.random
 };
 
-export function sortearPersonaje(nombre) {
+function enPartida() {
   const codigo = estado.codigo;
   function enSala(fn) {
     return (...args) => {
@@ -20,7 +20,23 @@ export function sortearPersonaje(nombre) {
       return fn(...args);
     };
   }
-  return flujo({...deps, girar:enSala(deps.girar), dados:enSala(deps.dados)},nombre);
+  return {...deps, girar:enSala(deps.girar), dados:enSala(deps.dados)};
+}
+
+export function elegirRaza(nombre, opciones) {
+  return elegir(enPartida(), nombre, opciones);
+}
+
+export function prepararHabilidades(nombre, raza, manuales) {
+  return preparar(enPartida(), nombre, raza, manuales);
+}
+
+export function tirarEstadisticas(nombre, preparado) {
+  return tirar(enPartida(), nombre, preparado);
+}
+
+export function sortearPersonaje(nombre, opciones) {
+  return flujo(enPartida(), nombre, opciones);
 }
 
 export function girarCategoria(cat) {

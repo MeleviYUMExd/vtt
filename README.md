@@ -12,6 +12,16 @@ Mesa virtual para el Loremaster y sus jugadores. Frontend estático con ES Modul
 
 ![Paisaje del tablero y un token de ejemplo](assets/tablero-dia.png)
 
+## Preparar un personaje
+
+1. El Loremaster abre **☰ Datos → Habilidades**. Si quiere dar cuatro habilidades básicas a una raza, primero crea cuatro entradas distintas.
+2. En **Razas → Añadir** o **Editar**, selecciona la estadística, escribe el bono y define la vida máxima. Cada casilla funciona por separado. El límite habitual es 15. Al activar las cuatro básicas, elige las habilidades del catálogo.
+3. Pulsa **Nuevo personaje**, escribe su nombre y elige o sortea la raza. Selecciona la subraza cuando corresponda. Después, elige o sortea las habilidades. Las básicas raciales dejan libres las ranuras habituales.
+4. Revisa el resumen y pulsa **Tirar estadísticas**. Cada casilla muestra el resultado final y el dado original de 0 a 4. Al repetir se usan dados nuevos y se mantiene la selección previa. Pulsa **Guardar**.
+5. Para actualizar una ficha existente con los cambios del catálogo, usa **Editar personaje → Raza → Aplicar raza**. Las fichas conservan sus valores hasta que el Loremaster aplique el cambio.
+
+Los jugadores pueden consultar el catálogo y girar ruletas. Solo el Loremaster lo edita en esta fase. Publica las reglas de Firestore antes de usar la actualización con una sala real. Consulta [la guía de continuidad](docs/ACTUALIZACION_DADO_HANDOFF.md).
+
 ## Durante la partida
 
 - **Fichas.** Pulsa **Editar personaje**. Puedes dar una ranura extra, crear una habilidad en la base, volver a la ficha, elegir la ranura libre y equipar la habilidad. El selector se actualiza con el compendio. Las variantes se eligen por separado del nivel. Se mantienen 1–3 casillas base y hasta 2 extra.
@@ -24,7 +34,7 @@ Mesa virtual para el Loremaster y sus jugadores. Frontend estático con ES Modul
 
 ## Bases de datos y campañas
 
-**Archivos de la mesa** permite elegir una sola base o todo el compendio. El JSON conserva la estructura completa. El CSV y la primera hoja de XLSX aceptan las columnas `id,categoria,nombre,descripcion,subOpciones,niveles`. Las dos últimas contienen listas JSON de texto, por ejemplo `["Lunar","Del bosque"]`. Las categorías son `razas`, `objetos`, `habilidades` y `spawn`. Usa el botón **Plantilla CSV** para empezar. El ID de la fila se mantiene estable entre exportaciones. La vista previa indica qué filas se crearán, actualizarán o quedarán iguales.
+**Archivos de la mesa** permite elegir una sola base o todo el compendio. El JSON conserva la estructura completa. El CSV y la primera hoja de XLSX aceptan las columnas `id,categoria,nombre,descripcion,subOpciones,niveles,reglas`. Las plantillas anteriores siguen funcionando. La columna opcional `reglas` guarda un objeto JSON para las razas. `subOpciones` y `niveles` contienen listas JSON de texto, por ejemplo `["Lunar","Del bosque"]`. Las categorías son `razas`, `objetos`, `habilidades` y `spawn`. Usa el botón **Plantilla CSV** para empezar. El ID de la fila se mantiene estable entre exportaciones. La vista previa indica qué filas se crearán, actualizarán o quedarán iguales.
 
 **Exportar partida** incluye participantes históricos, fichas, objetos, niveles, configuración, tokens, compendio, turnos y el historial completo. Hazlo durante una pausa, pues las colecciones se leen por páginas. Las imágenes siguen siendo enlaces externos. Un ZIP del proyecto respalda el código; el JSON respalda los datos de una sala.
 

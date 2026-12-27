@@ -100,20 +100,16 @@
           <label>Nombre
             <input id="pj-nombre" maxlength="30" required>
           </label>
-          <label>Vida (dado 0-4)
-            <input id="pj-vida" type="number" value="0" readonly>
-          </label>
-          <label>Fuerza (dado 0-4)
-            <input id="pj-fuerza" type="number" value="0" readonly>
-          </label>
-          <label>Magia (dado 0-4)
-            <input id="pj-magia" type="number" value="0" readonly>
-          </label>
-          <label>Encanto (dado 0-4)
-            <input id="pj-encanto" type="number" value="0" readonly>
-          </label>
+          <div id="pj-pasos" class="pj-pasos" aria-label="Preparación del personaje">
+            <span>1. Raza</span><span>2. Habilidades</span><span>3. Dados</span>
+          </div>
+          <div id="pj-resumen" aria-live="polite" hidden></div>
+          <fieldset id="pj-opciones"></fieldset>
+          <div id="pj-resultados" hidden aria-live="polite"></div>
+          <button id="btn-sortear-pj" type="button" class="btn chico primario">Sortear raza</button>
+          <button id="pj-volver" type="button" class="btn chico" hidden>Volver</button>
           <div class="fila">
-            <button type="submit" class="btn chico primario">Guardar</button>
+            <button type="submit" id="pj-guardar" class="btn chico primario" hidden>Guardar</button>
             <button type="button" id="btn-cancelar-pj" class="btn chico">Cancelar</button>
           </div>
         </form>

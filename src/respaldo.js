@@ -44,6 +44,8 @@ export async function compararBase(c, filas, categoria) {
   for (const nueva of entradas) {
     const previa=anteriores.get(nueva.id);
     exigir(!previa || nueva.categoria===previa.categoria, "El ID " + nueva.id + " pertenece a otra base.");
+    // Una plantilla antigua sin la columna de reglas conserva las que ya están en la sala.
+    if (previa?.reglas && !nueva.reglas) nueva.reglas = previa.reglas;
     if (previa && contenido(previa)===contenido(nueva)) { conteo.iguales++; continue; }
     conteo[previa ? "actualizaciones" : "altas"]++;
     cambios.push({nueva, antes:previa ? contenido(previa) : null});
@@ -80,7 +82,7 @@ function escrituras(c,p,uid) {
   }
   for(const v of p.personajes){
     const {id,dueno,duenoAnterior,creadoEn,nombre,stats,vidaActual,magiaActual,raza,habilidadesMax,habilidadesExtra,habilidades,inventario,estado}=v;
-    agregar("personajes",id,{nombre,stats,vidaActual,magiaActual,raza,habilidadesMax,habilidadesExtra,habilidades,inventario,estado,
+    agregar("personajes",id,{nombre,stats,vidaActual,magiaActual,raza,...(v.spawn ? {spawn:v.spawn} : {}),habilidadesMax,habilidadesExtra,habilidades,inventario,estado,
       meta:{duenoUid:null,duenoArchivo:historico(dueno),duenoAnterior:historico(duenoAnterior),creadoEn:fecha(creadoEn)}});
   }
   for(const {id,nombre,imagenUrl,x,y,tam,dueno,creadoEn} of p.tokens){

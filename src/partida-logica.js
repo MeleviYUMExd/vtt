@@ -1,3 +1,4 @@
+import { STATS, TOPE, limiteVida, reglasRaza, basicasValidas, capacidad } from "./razas.js";
 import { exigir, validarBase, idValido, entero, texto, objeto } from "./formatos.js";
 import { inventarioActual } from "./ficha-logica.js";
 
@@ -39,10 +40,20 @@ export function validarPartida(p) {
   for (const e of p.compendio) exigir((e.creadoEn == null || fecha(e.creadoEn)) && autor(e.autor), "Metadatos inválidos en " + e.id);
   const personajes = revisarLista(p.personajes,"personajes",v=>{
     exigir(nombre(v.nombre) && ["vivo","muerto"].includes(v.estado) && objeto(v.stats), "Ficha inválida.");
-    exigir(["vida","fuerza","magia","encanto"].every(k=>entero(v.stats[k],0,15)) && [v.vidaActual,v.magiaActual].every(n=>entero(n,0,15)), "Estadísticas fuera de rango.");
+    if (v.raza?.reglas !== undefined) {
+      const r = reglasRaza(v.raza.reglas);
+      exigir(Object.keys(r).every(k=>Object.hasOwn(v.raza.reglas,k)), "Reglas de la ficha incompletas.");
+      const bono = r.aplicarBono ? r.bono : 0;
+      exigir(entero(v.raza.bonoAplicado ?? 0,Math.min(0,bono),Math.max(0,bono)), "Bono aplicado inválido.");
+    } else exigir(v.raza?.bonoAplicado == null, "Faltan las reglas del bono.");
+    const maxVida = limiteVida(v.raza);
+    exigir(STATS.every(k=>entero(v.stats[k],0,k==="vida"?maxVida:TOPE)) &&
+      entero(v.vidaActual,0,maxVida) && entero(v.magiaActual,0,TOPE), "Estadísticas fuera de rango.");
+    exigir(v.spawn == null || referencia(v.spawn,"spawn"), "Punto de partida inválido.");
     exigir(referencia(v.raza,"razas") && texto(v.raza.subraza ?? "",40), "Raza inválida.");
-    exigir(entero(v.habilidadesMax,1,3) && entero(v.habilidadesExtra,0,2) && Array.isArray(v.habilidades) && v.habilidades.length <= v.habilidadesMax + v.habilidadesExtra, "Ranuras inválidas.");
+    exigir(entero(v.habilidadesMax,1,3) && entero(v.habilidadesExtra,0,2) && Array.isArray(v.habilidades) && v.habilidades.length <= capacidad(v), "Ranuras inválidas.");
     exigir(v.habilidades.every(h=>referencia(h,"habilidades") && entero(h.nivelActual ?? 0,0,10) && texto(h.variante ?? "",40) && (!h.niveles || (Array.isArray(h.niveles) && h.niveles.length<=10 && h.niveles.every(n=>nombre(n,40))))), "Habilidad inválida.");
+    exigir(basicasValidas(v.raza,v.habilidades), "Habilidades básicas de raza inválidas.");
     exigir(Array.isArray(v.inventario) && v.inventario.length <= 10 && v.inventario.every(o=>referencia(o,"objetos") && nombre(o.nombre,100) && entero(o.cantidad ?? 1,1,Number.MAX_SAFE_INTEGER)), "Inventario inválido.");
     inventarioActual(v.inventario);
     exigir(autor(v.dueno) && autor(v.duenoAnterior) && fecha(v.creadoEn), "Propietario o fecha inválidos.");
@@ -79,8 +90,8 @@ export function prepararPartida(sala, datos) {
   const config = {admision:"manual", cupo:sala.config.cupo ?? Math.max(8,datos.jugadores.filter(j=>["activo","pausa"].includes(j.estado)).length),
     fondoUrl:sala.config.fondoUrl ?? "", fondoRect:sala.config.fondoRect ?? null};
   const compendio = datos.compendio.map(e=>({...validarBase([e])[0], autor:alias(e.autorArchivo || e.creadoPor), creadoEn: e.creadoEn ? fechaPortable(e.creadoEn) : null}));
-  const personajes = datos.personajes.map(({id,nombre,stats,vidaActual,magiaActual,raza,habilidadesMax,habilidadesExtra,habilidades,inventario,estado,meta})=>({
-    id,nombre,stats,vidaActual,magiaActual,raza,habilidadesMax,habilidadesExtra,habilidades,inventario:inventarioActual(inventario),estado,
+  const personajes = datos.personajes.map(({id,nombre,stats,vidaActual,magiaActual,raza,spawn,habilidadesMax,habilidadesExtra,habilidades,inventario,estado,meta})=>({
+    id,nombre,stats,vidaActual,magiaActual,raza,...(spawn ? {spawn} : {}),habilidadesMax,habilidadesExtra,habilidades,inventario:inventarioActual(inventario),estado,
     dueno:alias(meta.duenoUid || meta.duenoArchivo), duenoAnterior:alias(meta.duenoAnterior), creadoEn:fechaPortable(meta.creadoEn)
   }));
   const tokens = datos.tokens.map(({id,nombre,imagenUrl,x,y,tam,duenoUid,duenoArchivo,creadoEn})=>({id,nombre,imagenUrl,x,y,tam,dueno:alias(duenoUid||duenoArchivo),creadoEn:fechaPortable(creadoEn)}));

@@ -2,16 +2,14 @@ import { db, doc, collection, setDoc, runTransaction, updateDoc, deleteDoc, onSn
 
 import { aplicarFicha, inventarioActual } from "./ficha-logica.js";
 
-// Las 4 estadísticas esenciales de todo personaje.
-const STATS = ["vida", "fuerza", "magia", "encanto"];
-const STAT_MAX = 15;   // tope de cada estadística (la tirada inicial va de 0 a 4)
+import { STATS, TOPE as STAT_MAX, limiteVida, idsBasicas, numeroBasicas, reglasRaza, basicasValidas } from "./razas.js";
 
 // Limpia una referencia a una entrada del compendio.
 // Devuelve siempre { origenId, nombre } y nada más.
 function limpiarReferencia(obj) {
   return {
     origenId: obj?.origenId ?? null,
-    nombre: String(obj?.nombre ?? "").trim().slice(0, 30)
+    nombre: String(obj?.nombre ?? "").trim().slice(0, 40)
   };
 }
 
@@ -23,11 +21,10 @@ function entero(valor, min, max) {
   return Math.round(Math.min(Math.max(num, min), max));
 }
 
-// Devuelve { vida, fuerza, magia, encanto }, cada una entera entre 0 y STAT_MAX.
-function limpiarStats(stats) {
+function limpiarStats(stats, raza) {
   const resultado = {};
   for (const clave of STATS) {
-    resultado[clave] = entero(stats?.[clave], 0, STAT_MAX);
+    resultado[clave] = entero(stats?.[clave], 0, clave === "vida" ? limiteVida(raza) : STAT_MAX);
   }
   return resultado;
 }
@@ -39,6 +36,7 @@ function limpiarHabilidades(lista, limite) {
   return segura.map((h) => ({
     origenId: h?.origenId ?? null,
     nombre: String(h?.nombre ?? "").trim().slice(0, 100),
+    ...(h?.basicaRacial ? { basicaRacial: true } : {}),
     ...(h?.variante ? { variante: h.variante } : {}),
     ...(h?.niveles ? { niveles: h.niveles.slice(0, 10) } : {}),
     nivelActual: entero(h?.nivelActual, 0, 10)
@@ -50,7 +48,18 @@ function limpiarHabilidades(lista, limite) {
 function limpiarDatos(datos = {}) {
   const habilidadesMax = entero(datos.habilidadesMax, 1, 3);
   const habilidadesExtra = entero(datos.habilidadesExtra, 0, 2);
-  const stats = limpiarStats(datos.stats);
+  const raza = { ...limpiarReferencia(datos.raza), ...(datos.raza?.subraza ? { subraza: datos.raza.subraza } : {}) };
+  if (datos.raza?.reglas) {
+    raza.reglas = reglasRaza(datos.raza.reglas);
+    raza.bonoAplicado = datos.raza.bonoAplicado ?? 0;
+  }
+  // Los valores ya son finales, incluso si se guarda la ficha por segunda vez.
+  const stats = limpiarStats(datos.stats, raza);
+  const limite = habilidadesMax + habilidadesExtra + numeroBasicas(datos);
+  const habilidades = limpiarHabilidades(datos.habilidades, limite);
+  if (!basicasValidas(raza, habilidades)) {
+    throw new Error("Habilidades raciales inválidas.");
+  }
 
   const nombre = String(datos.nombre ?? "").trim().slice(0, 30);
   if (!nombre) throw new Error("El nombre es obligatorio.");
@@ -60,11 +69,11 @@ function limpiarDatos(datos = {}) {
     stats,
     vidaActual: stats.vida,
     magiaActual: stats.magia,
-    raza: { ...limpiarReferencia(datos.raza), nombre: datos.raza?.nombre ?? "", ...(datos.raza?.subraza ? { subraza: datos.raza.subraza } : {}) },
-    spawn: limpiarReferencia(datos.spawn),
+    raza,
+    spawn: limpiarReferencia(typeof datos.spawn === "string" ? {origenId: datos.spawnId, nombre: datos.spawn} : datos.spawn),
     habilidadesMax,
     habilidadesExtra,
-    habilidades: limpiarHabilidades(datos.habilidades, habilidadesMax + habilidadesExtra),
+    habilidades,
     inventario: inventarioActual(datos.inventario),
     estado: "vivo"
   };
@@ -100,7 +109,12 @@ export async function cambiarFicha(codigo, id, op) {
       const e = await tx.get(doc(db, "salas", codigo, "compendio", op.entradaId));
       if (e.exists()) entrada = { ...e.data(), id: e.id };
     }
-    tx.update(ref, aplicarFicha(pj.data(), op, entrada));
+    const basicas = op.tipo === "raza" ? await Promise.all(idsBasicas(entrada).map(async id => {
+      const h = await tx.get(doc(db, "salas", codigo, "compendio", id));
+      if (!h.exists() || h.data().categoria !== "habilidades") throw new Error("Revisa las básicas de esta raza en Datos.");
+      return { ...h.data(), id };
+    })) : [];
+    tx.update(ref, aplicarFicha(pj.data(), op, entrada, basicas));
   });
 }
 
@@ -127,28 +141,30 @@ const CAMPOS_AJUSTABLES = {
 };
 
 export function ajustarCampo(codigo, id, campo, valor) {
-  const rango = CAMPOS_AJUSTABLES[campo];
+  const rango = Object.hasOwn(CAMPOS_AJUSTABLES, campo) && CAMPOS_AJUSTABLES[campo];
   if (!rango) throw new Error("Campo no permitido.");
   const ref = doc(db,"salas",codigo,"personajes",id);
-  const nuevo = entero(valor,rango[0],rango[1]);
-  if (campo === "habilidadesMax" || campo === "habilidadesExtra") {
-    return runTransaction(db,async tx=>{
-      const p=(await tx.get(ref)).data();
-      if (!p) throw new Error("El personaje ya no existe.");
-      const capacidad = nuevo + (campo === "habilidadesMax" ? p.habilidadesExtra : p.habilidadesMax);
-      if (capacidad < p.habilidades.length) throw new Error("Quita primero una habilidad de las ranuras ocupadas.");
-      tx.update(ref,{[campo]:nuevo});
-    });
-  }
-  return updateDoc(ref,{[campo]:nuevo});
+  return runTransaction(db,async tx=>{
+    const p=(await tx.get(ref)).data();
+    if (!p) throw new Error("El personaje ya no existe.");
+    const vida = campo === "vidaActual" || campo === "stats.vida";
+    const nuevo = entero(valor, rango[0], vida ? limiteVida(p.raza) : rango[1]);
+    if (campo === "habilidadesMax" || campo === "habilidadesExtra") {
+      const capacidad = nuevo + (campo === "habilidadesMax" ? (p.habilidadesExtra ?? 0) : (p.habilidadesMax ?? 1));
+      if (capacidad + numeroBasicas(p) < p.habilidades.length) throw new Error("Quita primero una habilidad de las ranuras ocupadas.");
+    }
+    tx.update(ref,{[campo]:nuevo});
+  });
 }
 
 export function actualizarPersonaje(codigo, id, datos) {
   const nombre = String(datos?.nombre ?? "").trim().slice(0, 30);
   if (!nombre) throw new Error("El nombre es obligatorio.");
-  return updateDoc(doc(db, "salas", codigo, "personajes", id), {
-    nombre,
-    stats: limpiarStats(datos?.stats)
+  const ref = doc(db, "salas", codigo, "personajes", id);
+  return runTransaction(db, async tx => {
+    const p = (await tx.get(ref)).data();
+    if (!p) throw new Error("El personaje ya no existe.");
+    tx.update(ref, { nombre, stats: limpiarStats(datos?.stats, p.raza) });
   });
 }
 

@@ -7,6 +7,10 @@ import { girarCategoria } from "./sorteo.js";
 import { centrarVista } from "./mapa.js";
 import { rosaDeLosVientos } from "./rosa.js";
 
+import { estado } from "./state.js";
+import { camposRaza } from "./razas-ui.js";
+import { resumenReglas, idsBasicas } from "./razas.js";
+
 const ORDEN = ["razas", "habilidades", "spawn", "objetos"];
 
 let panel = null;
@@ -45,6 +49,7 @@ export function conectarDatos(codigo, uid) {
 }
 
 export function abrirBase(categoria) {
+  if (!estado.esLoremaster) return;
   volverFicha = true;
   if (matchMedia("(max-width:800px)").matches && document.querySelector("#vista-juego").classList.contains("movil-fichas")) {
     document.querySelector("#btn-vista-movil").click();
@@ -82,8 +87,8 @@ function pintar(desdeSnapshot = false) {
       }, CATEGORIAS[c]))),
     h("div", { class: "datos-barra" },
       tab === "objetos" ? null : h("button", { class: "btn chico primario", disabled: lista.length ? false : "", onclick: () => girar(tab) }, "🎡 Girar ruleta"),
-      h("button", { class: "btn chico", onclick: () => { editando = "nuevo"; pintar(); } }, "+ Añadir")),
-    editando ? formulario(lista) : null,
+      estado.esLoremaster ? h("button", { class: "btn chico", onclick: () => { editando = "nuevo"; pintar(); } }, "+ Añadir") : null),
+    estado.esLoremaster && editando ? formulario(lista) : null,
     h("ul", { class: "lista datos-lista" },
       ...(lista.length ? lista.map(fila) : [h("li", { class: "vacio" }, "Aún no hay entradas")]))
   );
@@ -93,15 +98,17 @@ function fila(e) {
   return h("li", { class: "dato" },
     h("div", { class: "dato-info" },
       h("strong", {}, e.nombre),
+      e.reglas ? h("small", { class: "resumen-reglas" }, resumenReglas(e)) : null,
       e.descripcion ? h("small", {}, e.descripcion) : null,
       e.subOpciones?.length ? h("small", { class: "dato-sub" }, "Ruleta extra: " + e.subOpciones.join(", ")) : null),
-    h("span", { class: "acciones" },
+    estado.esLoremaster ? h("span", { class: "acciones" },
       h("button", { class: "btn chico", title: "Editar", onclick: () => { editando = e.id; pintar(); } }, "✎"),
-      h("button", { class: "btn chico peligro", title: "Borrar", onclick: () => quitar(e) }, "🗑")));
+      h("button", { class: "btn chico peligro", title: "Borrar", onclick: () => quitar(e) }, "🗑")) : null);
 }
 
 function formulario(lista) {
   const e = editando === "nuevo" ? null : lista.find((x) => x.id === editando);
+  const racial = tab === "razas" ? camposRaza(e, entradasDe("habilidades")) : null;
   const nom = h("input", { maxlength: 40, value: e?.nombre ?? "", placeholder: "Nombre", required: "" });
   const des = h("textarea", { maxlength: 300, rows: 2, placeholder: "Descripción (opcional)" }, e?.descripcion ?? "");
   const niveles = tab === "habilidades" ? h("textarea", { rows: 3 }, (e?.niveles ?? []).join("\n")) : null;
@@ -114,6 +121,7 @@ function formulario(lista) {
     class: "datos-form",
     onsubmit: async (ev) => {
       ev.preventDefault();
+      if (!estado.esLoremaster || estado.codigo !== codigoSala) return;
       const datos = {
         categoria: tab,
         nombre: nom.value,
@@ -122,6 +130,7 @@ function formulario(lista) {
         subOpciones: subs ? subs.value.split("\n") : []
       };
       try {
+        if (racial) datos.reglas = racial.leer();
         if (e) await actualizarEntrada(codigoSala, e.id, datos);
         else await crearEntrada(codigoSala, datos, miUid);
         cerrarFormulario();
@@ -131,6 +140,7 @@ function formulario(lista) {
     h("label", {}, "Nombre", nom),
     h("label", {}, "Descripción", des),
     subs ? h("label", {}, tab === "razas" ? "Subrazas (una por línea)" : "Variantes (una por línea)", subs) : null,
+    racial?.vista,
     niveles ? h("label", {}, "Evoluciones desde nivel 1 (una por línea)", niveles) : null,
     h("div", { class: "fila" },
       h("button", { type: "submit", class: "btn chico primario" }, "Guardar"),
@@ -138,6 +148,9 @@ function formulario(lista) {
 }
 
 async function quitar(e) {
+  if (!estado.esLoremaster || estado.codigo !== codigoSala) return;
+  const vinculada = entradasDe("razas").find(r => idsBasicas(r).includes(e.id));
+  if (vinculada) return toast("Cambia primero las habilidades básicas de " + vinculada.nombre + ".", "error");
   if (!confirm(`¿Borrar "${e.nombre}" para todos?`)) return;
   try { await borrarEntrada(codigoSala, e.id); }
   catch (err) { toast(traducirError(err), "error"); }

@@ -9,7 +9,7 @@ import { h, toast, traducirError } from "./utils.js";
 import { abrirEditor } from "./editor-ficha.js";
 import { inventarioActual, nombreRaza, nombreHabilidad } from "./ficha-logica.js";
 
-const TOPE = 15;
+import { TOPE, limiteVida, capacidad } from "./razas.js";
 
 function fila(etiqueta, valor) {
   return h("div", { class: "fila-stat" }, h("span", {}, etiqueta), String(valor));
@@ -69,12 +69,13 @@ function filaFlechas(etiqueta, p, campo, valor, tope) {
 }
 
 function filasHabilidades(p) {
-  const total = (p.habilidadesMax ?? 1) + (p.habilidadesExtra ?? 0);
+  const total = capacidad(p);
   const lista = p.habilidades ?? [];
   const filas = [];
+  let normal = 0;
   for (let i = 0; i < total; i++) {
     const hab = lista[i];
-    filas.push(fila(`Habilidad ${i + 1}`, nombreHabilidad(hab)));
+    filas.push(fila(hab?.basicaRacial ? "Básica" : `Habilidad ${++normal}`, nombreHabilidad(hab)));
   }
   return filas;
 }
@@ -111,11 +112,12 @@ function crearTarjeta(p) {
       }
     } },
     h("strong", {}, p.nombre),
-    filaFlechas("Vida", p, "vidaActual", p.vidaActual, TOPE),
+    filaFlechas("Vida", p, "vidaActual", p.vidaActual, limiteVida(p.raza)),
     filaFlechas("Fuerza", p, "stats.fuerza", p.stats.fuerza, TOPE),
     filaFlechas("Magia", p, "magiaActual", p.magiaActual, TOPE),
     filaFlechas("Encanto", p, "stats.encanto", p.stats.encanto, TOPE),
     fila("Raza", nombreRaza(p.raza)),
+    p.spawn?.nombre ? fila("Aparece en", p.spawn.nombre) : null,
     h("div", { class: "titulo-seccion" }, "Habilidades"),
     filaFlechas("Base", p, "habilidadesMax", p.habilidadesMax ?? 1, 3),
     filaFlechas("Extra", p, "habilidadesExtra", p.habilidadesExtra ?? 0, 2),

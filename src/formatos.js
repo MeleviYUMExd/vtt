@@ -1,6 +1,6 @@
 import { CATEGORIAS, limpiarEntrada } from "./compendio-logica.js";
 
-export const columnas = ["id", "categoria", "nombre", "descripcion", "subOpciones", "niveles"];
+export const columnas = ["id", "categoria", "nombre", "descripcion", "subOpciones", "niveles", "reglas"];
 export function exigir(ok, mensaje) { if (!ok) throw new Error(mensaje); }
 export const idValido = id => typeof id === "string" && /^[\p{L}\p{N}_-]{1,120}$/u.test(id) && !/^__.*__$/.test(id);
 export const entero = (v, min, max) => Number.isSafeInteger(v) && v >= min && v <= max;
@@ -34,7 +34,12 @@ export function validarBase(filas, categoria = "") {
       const niveles = opciones(fila.niveles,"Evoluciones",10);
       exigir(!subOpciones.length || ["razas","habilidades"].includes(fila.categoria), "Esta base no admite variantes.");
       exigir(!niveles.length || fila.categoria === "habilidades", "Solo las habilidades evolucionan.");
-      validas.push({ id, ...limpiarEntrada({...fila, subOpciones, niveles}) });
+      let reglas = fila.reglas;
+      if (reglas === "") reglas = undefined;
+      if (typeof reglas === "string") {
+        try { reglas = JSON.parse(reglas); } catch { throw new Error("Reglas raciales en JSON inválido."); }
+      }
+      validas.push({ id, ...limpiarEntrada({...fila, subOpciones, niveles, reglas}) });
     } catch(e) { errores.push("Fila " + (i + 2) + ": " + e.message); }
   });
   exigir(!errores.length, errores.slice(0,12).join("\n") + (errores.length > 12 ? "\nMás errores: " + (errores.length-12) : ""));
@@ -44,6 +49,7 @@ export function validarBase(filas, categoria = "") {
 export function csvBase(filas) {
   const celda = v => '"' + String(v).replaceAll('"','""') + '"';
   const tabla = [columnas, ...filas.map(f => columnas.map(c =>
+    c === "reglas" ? (f.reglas ? JSON.stringify(f.reglas) : "") :
     ["subOpciones","niveles"].includes(c) ? JSON.stringify(f[c] ?? []) : f[c] ?? ""))];
   return "\uFEFF" + tabla.map(f => f.map(celda).join(",")).join("\r\n");
 }

@@ -1,4 +1,4 @@
-import { construirHabilidad } from "./ruleta-logica.js";
+import { capacidad, cambiarRaza, referenciaRaza, habilidadDe, idsBasicas } from "./razas.js";
 
 export const claveObjeto = (o) => o.origenId ? "id:" + o.origenId : "antiguo:" + o.nombre;
 
@@ -43,32 +43,34 @@ function editarInventario(p, op, entrada) {
   return { inventario: filas };
 }
 
-export function aplicarFicha(p, op, entrada) {
+export function aplicarFicha(p, op, entrada, catalogo = []) {
   if (["dar", "reemplazarObjeto", "quitarObjeto", "cantidad", "consumir"].includes(op.tipo)) {
     return editarInventario(p, op, entrada);
   }
   const lista = [...(p.habilidades ?? [])];
-  const capacidad = (p.habilidadesMax ?? 1) + (p.habilidadesExtra ?? 0);
+  const plazas = capacidad(p);
   if (op.tipo === "ranura") {
     if ((p.habilidadesExtra ?? 0) >= 2) throw new Error("Ya tiene las dos ranuras extra.");
     return { habilidadesExtra: (p.habilidadesExtra ?? 0) + 1 };
   }
   if (op.tipo === "raza") {
     if (entrada?.categoria !== "razas") throw new Error("Elige una raza.");
-    if (op.variante && !entrada.subOpciones?.includes(op.variante)) throw new Error("Subraza inválida.");
-    return { raza: { origenId: entrada.id, nombre: entrada.nombre, ...(op.variante ? {subraza: op.variante} : {}) } };
+    return cambiarRaza(p, referenciaRaza(entrada, op.variante), catalogo);
   }
   const previa = lista[op.indice];
-  if (!Number.isInteger(op.indice) || op.indice < 0 || op.indice >= capacidad ||
+  if (!Number.isInteger(op.indice) || op.indice < 0 || op.indice >= plazas ||
       op.indice > lista.length || (previa?.origenId ?? null) !== op.anterior ||
       (previa?.nombre ?? "") !== op.nombreAnterior) {
     throw new Error("Cambió la ranura. Vuelve a seleccionarla.");
   }
+  if (idsBasicas(p.raza).includes(previa?.origenId) && (op.tipo === "quitarHabilidad" || (op.tipo === "equipar" && entrada?.id !== previa.origenId))) {
+    throw new Error("Esta habilidad pertenece a la raza. Puedes cambiar su variante o nivel.");
+  }
   if (op.tipo === "equipar") {
     if (entrada?.categoria !== "habilidades") throw new Error("Elige una habilidad.");
     if (lista.some((h,i) => i !== op.indice && h.origenId === entrada.id)) throw new Error("Ya tiene esa habilidad.");
-    if (op.variante && !entrada.subOpciones?.includes(op.variante)) throw new Error("Variante inválida.");
-    const hab = construirHabilidad(entrada, op.variante);
+    const hab = habilidadDe(entrada, op.variante);
+    if (previa?.basicaRacial) hab.basicaRacial = true;
     hab.variante = op.variante || "";
     hab.niveles = [...(entrada.niveles ?? [])];
     if (previa?.origenId === entrada.id) hab.nivelActual = Math.min(previa.nivelActual ?? 0, hab.niveles.length);

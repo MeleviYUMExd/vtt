@@ -1,3 +1,4 @@
+import { capacidad, resumenReglas } from "./razas.js";
 import { h, toast, traducirError } from "./utils.js";
 import { estado } from "./state.js";
 import { entradasDe } from "./compendio.js";
@@ -53,7 +54,7 @@ export function abrirEditor(id) {
     if (!p || estado.codigo !== codigo || !estado.esLoremaster) return cerrarEditor();
     titulo.textContent = "Editar · " + p.nombre;
     const inv = inventarioActual(p.inventario);
-    resumen.textContent = "Inventario " + inv.length + "/10 · Raza: " + nombreRaza(p.raza);
+    resumen.textContent = "Inventario " + inv.length + "/10 · Raza: " + nombreRaza(p.raza) + " · " + resumenReglas(p.raza);
     opciones(objeto, entradasDe("objetos").filter(e=>e.nombre.toLocaleLowerCase("es").includes(buscar.value.trim().toLocaleLowerCase("es"))).map(e => [e.id,e.nombre]), "Elegir objeto de la base");
     opciones(fila, inv.map(e => [claveObjeto(e), e.nombre + " ×" + e.cantidad]), "Elegir fila del inventario");
     opciones(habilidad, entradasDe("habilidades").map(e => [e.id,e.nombre]), "Elegir habilidad");
@@ -61,9 +62,9 @@ export function abrirEditor(id) {
     variantes(variante, entrada("habilidades", habilidad)?.subOpciones);
     variantes(subraza, entrada("razas", raza)?.subOpciones);
     const ocupadas = p.habilidades ?? [];
-    const plazas = p.habilidadesMax + p.habilidadesExtra;
+    const plazas = capacidad(p);
     // Las habilidades adquiridas se almacenan en orden compacto.
-    const filas = ocupadas.map((x,i) => [String(i), (i+1) + ". " + nombreHabilidad(x)]);
+    const filas = ocupadas.map((x,i) => [String(i), (i+1) + (x.basicaRacial ? ". Básica · " : ". ") + nombreHabilidad(x)]);
     if (ocupadas.length < plazas) filas.push([String(ocupadas.length), "Libre (" + (plazas-ocupadas.length) + " disponibles)"]);
     opciones(ranura, filas, "Elegir ranura");
     mostrarRanura(p);
