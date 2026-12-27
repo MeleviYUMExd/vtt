@@ -1,3 +1,4 @@
+import {posicionarMini} from "./mover-playlist.js";
 import {db,doc,runTransaction,onSnapshot,serverTimestamp} from "./firebase.js";
 import {estado} from "./state.js";
 import {$,h,toast,traducirError} from "./utils.js";
@@ -172,6 +173,7 @@ export function iniciarMusica(){
   controles.append(acciones,h("a",{href:"https://www.youtube.com/",target:"_blank",rel:"noopener noreferrer"},"Abrir YouTube ↗"),mensaje,lista,formulario,importar);
   panel.append(h("header",{},titulo,btn("×",()=>desplegar(false))),visor,aviso,sonido);
   document.body.append(panel);
+  posicionarMini(panel);
   $("#playlist").onclick=()=>desplegar(!abierto);
   document.addEventListener("vtt:permisos",pintar);
   inicio();audio();
