@@ -330,3 +330,7 @@ dialog.fondos {width:min(94vw,40rem)}
 .lateral.destino-lista {outline:3px dashed var(--musgo);outline-offset:-5px}
 .lateral .sitio-playlist {flex:none}
 .sitio-playlist>div {width:100%;min-width:0}
+#vista-login {position:relative;padding-top:4.5rem}
+.fondo-inicio {position:absolute;top:1rem;right:1rem;display:flex;gap:.5rem;z-index:2}
+.fondo-inicio .btn {background:#281709ed;color:var(--texto)}
+.fondo-inicio .btn:hover {background:#523217}

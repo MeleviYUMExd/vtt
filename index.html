@@ -13,8 +13,19 @@
 </head>
 <body>
 
+  <script>
+    try {
+      const imagen = JSON.parse(localStorage.getItem("dado:portada"));
+      if (imagen) document.body.style.background = "linear-gradient(#130b0644,#130b0644),url("+JSON.stringify(imagen)+") center/cover fixed";
+    } catch {}
+  </script>
   <!-- VISTA: LOGIN -->
   <main id="vista-login" class="vista" hidden>
+    <div class="fondo-inicio">
+      <button type="button" class="btn chico" id="portada-elegir">Cambiar fondo</button>
+      <button type="button" class="btn chico" id="portada-restaurar" hidden>Restablecer</button>
+      <input id="portada-imagen" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+    </div>
     <aside class="ala origen">
       <small>✦ CRÓNICAS DE YUME</small>
       <h2>¿Cómo nació el proyecto?</h2>
@@ -39,11 +50,6 @@
         <p class="ayuda">Si creas la sala, tú serás el Loremaster.</p>
       </form>
       <details><summary>Historia de la mesa</summary><p>Al caer la noche en Gensokyo, cada viajero deja una marca sobre la madera. El Loremaster abre el mapa y la siguiente tirada decide por dónde continúa el viaje.</p><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/tablero-dia.png"><img src="assets/tablero.gif" alt="Vista del tablero de día y de noche con una pieza de viajero" width="480" height="250" style="max-width:100%;height:auto"></picture></details>
-      <details><summary>Cambiar fondo de portada</summary>
-        <p class="ayuda">Solo en este dispositivo</p>
-        <input id="portada-imagen" aria-label="Elegir fondo" type="file" accept="image/jpeg,image/png,image/webp">
-        <button class="btn chico" id="portada-restaurar">Restablecer fondo</button>
-      </details>
       <button type="button" id="restaurar-portada" class="btn chico">Restaurar partida</button>
       <p class="credito">Proyecto de Melevi para YUME</p>
     </section>
