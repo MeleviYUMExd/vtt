@@ -138,7 +138,7 @@ function pintar(){
 }
 export function iniciarMusica(){
   const nombres=["Sir.Boncrack","Guillermina","Koissteton","Cedrick Luke"];
-  $("#in-nombre").value=nombres[Math.floor(Math.random()*nombres.length)];
+  $("#in-nombre").placeholder="Ej. "+nombres[Math.floor(Math.random()*nombres.length)];
   const fondo=url=>$("#vista-login").style.background=url?"linear-gradient(#130b0644,#130b0644),url("+JSON.stringify(url)+") center/cover fixed":"";
   fondo(leer("portada",""));
   $("#portada-restaurar").onclick=()=>{guardar("portada","");fondo("");$("#portada-imagen").value="";};
