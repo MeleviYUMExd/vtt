@@ -45,6 +45,7 @@ export async function compararBase(c, filas, categoria) {
     const previa=anteriores.get(nueva.id);
     exigir(!previa || nueva.categoria===previa.categoria, "El ID " + nueva.id + " pertenece a otra base.");
     // Una plantilla antigua sin la columna de reglas conserva las que ya están en la sala.
+    if (previa?.estadisticas && !nueva.estadisticas) nueva.estadisticas = previa.estadisticas;
     if (previa?.reglas && !nueva.reglas) nueva.reglas = previa.reglas;
     if (previa && contenido(previa)===contenido(nueva)) { conteo.iguales++; continue; }
     conteo[previa ? "actualizaciones" : "altas"]++;

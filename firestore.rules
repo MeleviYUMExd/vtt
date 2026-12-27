@@ -66,7 +66,10 @@ service cloud.firestore {
     }
 
     function compendioValido(d) {
-      return d.keys().hasOnly(['categoria','nombre','descripcion','subOpciones','niveles','creadoPor','creadoEn','autorArchivo','reglas'])
+      return d.keys().hasOnly(['categoria','nombre','descripcion','subOpciones','niveles','creadoPor','creadoEn','autorArchivo','reglas','estadisticas'])
+        && (!('estadisticas' in d) || (d.categoria == 'habilidades' && d.estadisticas is list
+          && d.estadisticas.size() <= 3 && d.estadisticas.toSet().size() == d.estadisticas.size()
+          && d.estadisticas.hasOnly(['vida','fuerza','magia','encanto'])))
         && (!('reglas' in d) || (d.categoria == 'razas' && reglasRazaValidas(d.reglas)))
         && d.categoria in ['razas','objetos','spawn','habilidades']
         && d.nombre is string && d.nombre.size() >= 1 && d.nombre.size() <= 40

@@ -216,6 +216,7 @@ function pintarCabecera() {
   $("#btn-nuevo-pj").hidden = !estado.esLoremaster || !$("#form-pj").hidden;
 }
 
+document.addEventListener("vtt:compendio", repintarPersonajes);
 function repintarPersonajes() {
   pintarPersonajes(estado.personajes, $("#lista-personajes"));
 }

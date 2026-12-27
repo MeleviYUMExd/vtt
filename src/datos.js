@@ -11,6 +11,9 @@ import { estado } from "./state.js";
 import { camposRaza } from "./razas-ui.js";
 import { resumenReglas, idsBasicas } from "./razas.js";
 
+import { camposVinculos } from "./vinculos-ui.js";
+import { etiquetaStat } from "./vinculos.js";
+
 const ORDEN = ["razas", "habilidades", "spawn", "objetos"];
 
 let panel = null;
@@ -99,6 +102,7 @@ function fila(e) {
     h("div", { class: "dato-info" },
       h("strong", {}, e.nombre),
       e.reglas ? h("small", { class: "resumen-reglas" }, resumenReglas(e)) : null,
+      e.estadisticas?.length ? h("small", {class:"resumen-reglas"}, e.estadisticas.map(etiquetaStat).join(" · ")) : null,
       e.descripcion ? h("small", {}, e.descripcion) : null,
       e.subOpciones?.length ? h("small", { class: "dato-sub" }, "Ruleta extra: " + e.subOpciones.join(", ")) : null),
     estado.esLoremaster ? h("span", { class: "acciones" },
@@ -108,6 +112,7 @@ function fila(e) {
 
 function formulario(lista) {
   const e = editando === "nuevo" ? null : lista.find((x) => x.id === editando);
+  const vinculos = tab === "habilidades" ? camposVinculos(e) : null;
   const racial = tab === "razas" ? camposRaza(e, entradasDe("habilidades")) : null;
   const nom = h("input", { maxlength: 40, value: e?.nombre ?? "", placeholder: "Nombre", required: "" });
   const des = h("textarea", { maxlength: 300, rows: 2, placeholder: "Descripción (opcional)" }, e?.descripcion ?? "");
@@ -130,6 +135,7 @@ function formulario(lista) {
         subOpciones: subs ? subs.value.split("\n") : []
       };
       try {
+        if (vinculos) datos.estadisticas = vinculos.leer();
         if (racial) datos.reglas = racial.leer();
         if (e) await actualizarEntrada(codigoSala, e.id, datos);
         else await crearEntrada(codigoSala, datos, miUid);
@@ -142,6 +148,7 @@ function formulario(lista) {
     subs ? h("label", {}, tab === "razas" ? "Subrazas (una por línea)" : "Variantes (una por línea)", subs) : null,
     racial?.vista,
     niveles ? h("label", {}, "Evoluciones desde nivel 1 (una por línea)", niveles) : null,
+    vinculos?.vista,
     h("div", { class: "fila" },
       h("button", { type: "submit", class: "btn chico primario" }, "Guardar"),
       h("button", { type: "button", class: "btn chico", onclick: cerrarFormulario }, "Cancelar")));

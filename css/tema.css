@@ -256,3 +256,5 @@ dialog.archivos::backdrop {background:#0009}
 #form-pj .fila .btn {flex:auto}
 #form-pj[aria-busy="true"] #btn-sortear-pj {cursor:wait}
 @media(max-width:380px){.par-reglas{grid-template-columns:minmax(0,1fr)}}
+.fila-vinculo {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem}
+.valores-vinculados {font-size:.82rem;color:var(--musgo);margin:-.25rem 0 .25rem;text-align:right;overflow-wrap:anywhere}

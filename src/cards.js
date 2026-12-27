@@ -1,4 +1,6 @@
 // src/cards.js
+import { entradasDe } from "./compendio.js";
+import { consultarEstadisticas } from "./vinculos.js";
 import { estado } from "./state.js";
 import {
   borrarPersonaje, renombrarPersonaje, ajustarCampo,
@@ -72,10 +74,14 @@ function filasHabilidades(p) {
   const total = capacidad(p);
   const lista = p.habilidades ?? [];
   const filas = [];
+  const catalogo = entradasDe("habilidades");
   let normal = 0;
   for (let i = 0; i < total; i++) {
     const hab = lista[i];
     filas.push(fila(hab?.basicaRacial ? "Básica" : `Habilidad ${++normal}`, nombreHabilidad(hab)));
+    const vinculadas = hab ? consultarEstadisticas(p, hab, catalogo) : [];
+    if (vinculadas.length) filas.push(h("small", {class:"valores-vinculados"},
+      vinculadas.map(s=>s.nombre+" "+s.actual).join(" · ")));
   }
   return filas;
 }

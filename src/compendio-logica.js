@@ -1,3 +1,4 @@
+import { validarVinculos } from "./vinculos.js";
 import { reglasRaza } from "./razas.js";
 
 export const CATEGORIAS = {
@@ -29,6 +30,10 @@ export function limpiarEntrada(d = {}) {
   const subOpciones = admiteOpciones ? listaTextos(d.subOpciones, 30) : [];
   const entrada = { categoria: d.categoria, nombre, descripcion, subOpciones };
   if (d.categoria === "habilidades") entrada.niveles = listaTextos(d.niveles, 10);
+  if (d.estadisticas !== undefined) {
+    if (d.categoria !== "habilidades") throw new Error("Solo las habilidades admiten estadísticas asociadas.");
+    entrada.estadisticas = validarVinculos(d.estadisticas);
+  }
   if (d.reglas !== undefined) {
     if (d.categoria !== "razas") throw new Error("Solo las razas admiten reglas raciales.");
     entrada.reglas = reglasRaza(d.reglas);
