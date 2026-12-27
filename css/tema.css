@@ -314,3 +314,13 @@ dialog.fondos {width:min(94vw,40rem)}
  #musica-inicio {grid-row:2}
  .jukebox {left:2.5vw}
 }
+
+#vista-juego.personalizado .datos-panel {
+  background:linear-gradient(#140c0655,#140c0655),var(--imagen-mesa) center/cover fixed;
+}
+#vista-juego.personalizado .datos-cuerpo {background:#140c06ad}
+#vista-juego.personalizado .datos-cab h2 {text-shadow:0 2px 4px black}
+.fondos summary {cursor:pointer;color:var(--musgo)}
+.fondos details input {margin:.45rem 0}
+.fondos section .fila button {flex:1}
+.fondos img {height:5rem}

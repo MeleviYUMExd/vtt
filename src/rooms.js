@@ -179,6 +179,7 @@ export function cambiarFondo(codigo, url, general=false) {
   if (limpia && !limpia.startsWith("https://")) {
     throw new Error("La URL debe empezar con https://");
   }
+  if(general==="paisajeUrl") return updateDoc(salaRef(codigo), {"config.paisajeUrl":limpia});
   if(general) return updateDoc(salaRef(codigo), {"config.fondoGeneral":limpia});
   return updateDoc(salaRef(codigo), {
     "config.fondoUrl": limpia,

@@ -300,14 +300,33 @@ function dibujarPaisaje() {
   }
 }
 
+let paisajePersonal=null, rutaPaisaje="";
+export function ponerPaisaje(url="") {
+  if (rutaPaisaje===url) return;
+  rutaPaisaje=url;
+  paisajePersonal=null;
+  sucio=true;
+  if (!url) return;
+  const img=new Image();
+  img.onload=()=>{if(rutaPaisaje===url){paisajePersonal=img;sucio=true;}};
+  img.onerror=()=>{if(rutaPaisaje===url) toast("No se pudo cargar el paisaje.","error");};
+  img.src=url;
+}
+
 function dibujar() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = PAISAJE.cieloArriba;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  if(paisajePersonal){
+    const img=paisajePersonal;
+    const escala=Math.max(canvas.width/img.width,canvas.height/img.height);
+    const w=img.width*escala,h=img.height*escala;
+    ctx.drawImage(img,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+  }
   const k = dpr * cam.zoom;
   ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
-  dibujarPaisaje();
+  if(!paisajePersonal) dibujarPaisaje();
   if (fondo && fondoRect) {
     ctx.drawImage(fondo, fondoRect.x, fondoRect.y, fondoRect.w, fondoRect.h);
   }

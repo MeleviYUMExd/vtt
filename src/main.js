@@ -6,7 +6,7 @@ import { cerrarEditor } from "./editor-ficha.js";
 import { pintarPersonajes } from "./cards.js";
 import { iniciarFormPj } from "./pj-form.js";
 import {
-  iniciarMapa, ponerFondo, ponerRectFondo, permitirEdicion, alSoltarFondo,
+  iniciarMapa, ponerPaisaje, ponerFondo, ponerRectFondo, permitirEdicion, alSoltarFondo,
   borrarSeleccion, tokenSeleccionado, descartarArrastre, ponerTokens, centroVista, configurarUsuario, onTokenSoltado, onTokenBorrado, ponerNoche
 } from "./mapa.js";
 import { escucharTokens, crearToken, actualizarToken, borrarToken, darToken } from "./tokens.js";
@@ -39,6 +39,7 @@ function mostrarLogin(codigoPrevio = "") {
   cerrarEditor();
   document.dispatchEvent(new Event("vtt:salir"));
   $("#vista-juego").classList.remove("personalizado");
+  ponerPaisaje();
   ponerFondo("");
   reiniciarSala();
   ponerTokens([]);
@@ -89,6 +90,7 @@ async function entrarASala(codigo) {
   document.dispatchEvent(new Event("vtt:salir"));
   cerrarEditor();
   $("#vista-juego").classList.remove("personalizado");
+  ponerPaisaje();
   ponerFondo("");
   reiniciarSala();
   estado.codigo = codigo;
@@ -142,6 +144,7 @@ async function entrarASala(codigo) {
           const juego = $("#vista-juego");
           juego.classList.toggle("personalizado",!!fondo);
           juego.style.setProperty("--imagen-mesa",fondo ? "url("+JSON.stringify(fondo)+")" : "none");
+          ponerPaisaje(estado.configSala.paisajeUrl);
           ponerFondo(sala?.config?.fondoUrl);
           ponerRectFondo(sala?.config?.fondoRect);
         },

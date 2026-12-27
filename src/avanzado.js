@@ -143,9 +143,9 @@ export function fondos(){
   if(!estado.puedeAdministrar)return;
   const {d,tarea,codigo}=ventana("Cambiar fondo");
   d.classList.add("fondos");
-  for(const general of [true,false]){
-    const valor=estado.configSala?.[general?"fondoGeneral":"fondoUrl"]??"";
-    const url=h("input",{type:"url",placeholder:"https://…",value:valor,"aria-label":general?"URL general":"URL del terreno"});
+  for(const [campo,titulo] of [["paisajeUrl","Paisaje · cielo y pasto"],["fondoGeneral","Interfaz y panel Datos"],["fondoUrl","Mapa sobre el paisaje"]]){
+    const valor=estado.configSala?.[campo]??"";
+    const url=h("input",{type:"url",placeholder:"https://…",value:valor,"aria-label":"URL de "+titulo});
     const imagen=h("img",{alt:"Vista previa",hidden:!valor,...(valor?{src:valor}:{})});
     async function aplicar(texto){
       const ruta=texto.trim();
@@ -155,13 +155,17 @@ export function fondos(){
         try{await prueba.decode();}catch{throw Error("La imagen no se pudo abrir.");}
       }
       if(!d.open||estado.codigo!==codigo||!estado.puedeAdministrar)return;
-      if(general)await cambiarFondo(codigo,ruta,true);
-      else await cambiarFondo(codigo,ruta);
+      await cambiarFondo(codigo,ruta,campo==="paisajeUrl"?campo:campo==="fondoGeneral");
       url.value=ruta;imagen.hidden=!ruta;if(ruta)imagen.src=ruta;else imagen.removeAttribute("src");
     }
-    d.append(h("section",{},h("h3",{},general?"Interfaz general":"Terreno del tablero"),imagen,url,
-      h("div",{class:"fila"},boton("Aplicar URL",tarea(()=>{if(!url.value.trim())throw Error("Escribe una URL.");return aplicar(url.value);})),
-        boton("Subir imagen",tarea(async()=>{const f=await elegirArchivo();if(f)await aplicar(await subirImagen(f,PARA_FONDO));})),
-        boton("Restablecer",tarea(()=>aplicar(""))))));
+    const subir=boton("Subir imagen",tarea(async()=>{
+      const f=await elegirArchivo();
+      if(f)await aplicar(await subirImagen(f,PARA_FONDO));
+    }));
+    subir.classList.add("primario");
+    d.append(h("section",{},h("h3",{},titulo),
+      h("div",{class:"fila"},subir,boton("Restablecer",tarea(()=>aplicar("")))),
+      imagen,h("details",{},h("summary",{},"Usar enlace"),url,
+        boton("Aplicar URL",tarea(()=>{if(!url.value.trim())throw Error("Escribe una URL.");return aplicar(url.value);})))));
   }
 }
