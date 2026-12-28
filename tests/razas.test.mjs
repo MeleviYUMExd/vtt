@@ -32,13 +32,13 @@ const dados = {vida:4, fuerza:2, magia:3, encanto:1};
 test("Primero raza y subraza, luego habilidades con sus variantes y por último los dados", async()=>{
   const {deps,eventos}=mesa();
   const resultado=await sortearPersonaje(deps,"Iris");
-  assert.deepEqual(eventos,["Elfo","Bosque","1","Flecha","Solar","Aldea",[1,1,1,1]]);
+  assert.deepEqual(eventos,["Elfo","Bosque","1","Escudo","Aldea",[1,1,1,1]]);
   assert.equal(resultado.stats.fuerza,4);
   assert.equal(resultado.tirada.fuerza,1);
-  assert.deepEqual(resultado.habilidades.map(h=>h.origenId),[...basicas,"h4"]);
+  assert.deepEqual(resultado.habilidades.map(h=>h.origenId),["h1"]);
   assert.equal(resultado.habilidadesMax,1);
-  assert.equal(capacidad(resultado),5);
-  assert.equal(resultado.habilidades[4].variante,"Solar");
+  assert.equal(capacidad(resultado),1);
+  assert.equal(resultado.habilidades[0].basicaRacial,undefined);
   assert.equal(resultado.spawnId,"s");
 });
 
@@ -53,7 +53,7 @@ test("La elección manual omite las ruletas elegidas y repetir dados no acumula 
   assert.deepEqual(uno,dos);
   assert.equal(uno.stats.fuerza,4);
   assert.equal(prep.raza.bonoAplicado,undefined);
-  await assert.rejects(prepararHabilidades(deps,"Mel",elegida,[{id:"h0"}]),/básica/);
+  await assert.rejects(prepararHabilidades(deps,"Mel",elegida,[{id:"h0"},{id:"h0"}]),/equipada/);
   await assert.rejects(elegirRaza(deps,"Mel",{razaId:"r",subraza:"Falsa"}),/Subraza/);
 });
 
@@ -74,11 +74,11 @@ test("Casillas de bono y de vida independientes, tope racial en lugar del genera
   assert.deepEqual(aplicarEstadisticas(dados,null).stats,dados);
 });
 
-test("La configuración rechaza básicas repetidas, datos inválidos y referencias activas perdidas",async()=>{
+test("La configuración valida datos antiguos, pero no equipa las cuatro habilidades",async()=>{
   for (const d of [{vidaMax:0},{bono:1.5},{estadistica:"salto"},{aplicarBono:"no"},
     {basicasActivas:true,basicas:basicas.slice(0,3)}, {basicas:["a","a"]}]) assert.throws(()=>reglasRaza(d));
   const {deps}=mesa(raza({basicas:["h0","h1","h2","perdida"]}));
-  await assert.rejects(sortearPersonaje(deps,"Iris"),/Falta una habilidad/);
+  assert.equal((await sortearPersonaje(deps,"Iris")).habilidades.length,1);
   const desactivada=mesa(raza({basicasActivas:false}));
   const p=await sortearPersonaje(desactivada.deps,"Iris");
   assert.equal(p.habilidades.length,1);
@@ -87,18 +87,18 @@ test("La configuración rechaza básicas repetidas, datos inválidos y referenci
 
 test("Cambiar de raza conserva recursos, habilidades adquiridas, variantes y niveles sin duplicar",async()=>{
   const {deps}=mesa();
-  const p={...await sortearPersonaje(deps,"Iris"),vidaActual:0,magiaActual:1,habilidadesExtra:0};
+  const p={...await sortearPersonaje(deps,"Iris",{manuales:[{id:"h4",variante:"Solar"}]}),vidaActual:0,magiaActual:1,habilidadesExtra:0};
   const aplicar=e=>Object.assign(p,aplicarFicha(p,{tipo:"raza",variante:"Lunar"},e,habilidades));
   p.habilidades[0].nivelActual=1;
-  p.habilidades[4].nivelActual=1;
+
   aplicar(raza());
   aplicar(raza());
   assert.equal(p.stats.fuerza,4);
   assert.equal(p.vidaActual,0);
   assert.equal(p.habilidades[0].nivelActual,1);
-  assert.equal(p.habilidades.length,5);
-  const op={tipo:"quitarHabilidad",indice:0,anterior:"h0",nombreAnterior:"Visión"};
-  assert.throws(()=>aplicarFicha(p,op),/pertenece a la raza/);
+  assert.equal(p.habilidades.length,1);
+  const op={tipo:"quitarHabilidad",indice:0,anterior:"h4",nombreAnterior:p.habilidades[0].nombre};
+  assert.deepEqual(aplicarFicha(p,op).habilidades,[]);
   aplicar(raza({basicasActivas:false,estadistica:"magia",bono:3}));
   assert.equal(p.stats.fuerza,1);
   assert.equal(p.stats.magia,4);
@@ -107,7 +107,7 @@ test("Cambiar de raza conserva recursos, habilidades adquiridas, variantes y niv
   assert.equal(p.habilidades[0].nivelActual,1);
   assert.equal(p.habilidades[0].variante,"Solar");
   aplicar(raza({basicas:["h1","h2","h3","h4"]}));
-  assert.equal(p.habilidades.length,4);
+  assert.equal(p.habilidades.length,1);
   assert.equal(p.habilidades.filter(h=>h.origenId==="h4").length,1);
   p.stats.fuerza=0;
   aplicar(raza());

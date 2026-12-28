@@ -1,9 +1,8 @@
 // Reglas de catálogo y copia estable de las reglas que recibió la ficha.
 import { construirHabilidad } from "./ruleta-logica.js";
 
-export const STATS = ["vida", "fuerza", "magia", "encanto"];
-export const ETIQUETAS = ["Vida", "Fuerza", "Magia", "Encanto"];
-export const TOPE = 15;
+import {STATS,ETIQUETAS,TOPE,limite,validarAtributos,ajustarLimites} from "./atributos.js";
+export {STATS,ETIQUETAS,TOPE};
 export const CANTIDAD_BASICAS = 4;
 
 export function reglasRaza(r = {}) {
@@ -18,14 +17,14 @@ export function reglasRaza(r = {}) {
       basicas.some(id => typeof id !== "string" || !/^[\p{L}\p{N}_-]{1,120}$/u.test(id) || /^__.*__$/.test(id))) {
     throw new Error("Elige cuatro habilidades básicas distintas del catálogo.");
   }
-  return { estadistica, bono, aplicarBono, vidaMax, aplicarVida, basicasActivas, basicas: [...basicas] };
+  return { ...(r.atributos?{atributos:validarAtributos(r.atributos)}:{}), estadistica, bono, aplicarBono, vidaMax, aplicarVida, basicasActivas, basicas: [...basicas] };
 }
 
 export function referenciaRaza(entrada, subraza = "") {
   if (!entrada) return null;
   if (subraza && !entrada.subOpciones?.includes(subraza)) throw new Error("Subraza inválida.");
   return { origenId: entrada.id, nombre: entrada.nombre, ...(subraza ? {subraza} : {}),
-    ...(entrada.reglas ? {reglas: reglasRaza(entrada.reglas)} : {}) };
+    ...(entrada.reglas ? {reglas: reglasRaza({...entrada.reglas,basicasActivas:false,basicas:[]})} : {}) };
 }
 
 export const limiteVida = raza => raza?.reglas?.aplicarVida ? raza.reglas.vidaMax : TOPE;
@@ -44,18 +43,18 @@ export function resumenReglas(raza) {
   const partes = [];
   if (r?.aplicarBono && r.bono) partes.push(ETIQUETAS[STATS.indexOf(r.estadistica)] + (r.bono > 0 ? " +" : " ") + r.bono);
   partes.push("Vida máx. " + limiteVida(raza));
-  if (r?.basicasActivas) partes.push("4 básicas");
+  for(const e of r?.atributos?.extras??[])partes.push(e.nombre+" "+e.valor+"/"+e.max);
   return partes.join(" · ");
 }
 
 // La tirada queda intacta. Guardamos solo el incremento efectivo, incluso si se alcanzó el tope.
-export function aplicarEstadisticas(tirada, raza) {
+export function aplicarEstadisticas(tirada, raza, habilidades=[]) {
   const r = raza?.reglas;
   const stats = { ...tirada };
-  stats.vida = Math.min(limiteVida(raza), stats.vida);
+  for(const k of STATS)stats[k]=Math.min(limite({raza,habilidades},k),stats[k]);
   if (!r) return { stats, raza };
   const k = r.estadistica, antes = stats[k];
-  const tope = k === "vida" ? limiteVida(raza) : TOPE;
+  const tope = limite({raza,habilidades},k);
   stats[k] = Math.max(0, Math.min(tope, tirada[k] + (r.aplicarBono ? r.bono : 0)));
   return { stats, raza: { ...raza, bonoAplicado: stats[k] - antes } };
 }
@@ -63,35 +62,28 @@ export function aplicarEstadisticas(tirada, raza) {
 export function habilidadDe(entrada, variante = "") {
   if (!entrada || (entrada.categoria && entrada.categoria !== "habilidades")) throw new Error("Falta una habilidad en el catálogo. Revisa la configuración de la raza.");
   if (variante && !entrada.subOpciones?.includes(variante)) throw new Error("Variante inválida.");
-  return { ...construirHabilidad(entrada, variante), ...(variante ? {variante} : {}),
+  return { ...construirHabilidad(entrada, variante), ...(entrada.atributos?{atributos:validarAtributos(entrada.atributos)}:{}), ...(variante ? {variante} : {}),
     ...(entrada.niveles?.length ? {niveles: [...entrada.niveles]} : {}) };
 }
 
-// Las habilidades adquiridas siguen perteneciendo al personaje aunque coincidan con una básica.
-export function cambiarRaza(p, raza, catalogo) {
-  const previas = p.habilidades ?? [];
-  const propias = previas.filter(h => !h.basicaRacial);
-  const basicas = [];
-  for (const id of idsBasicas(raza)) {
-    const previa = previas.find(h => h.origenId === id);
-    if (previa && !previa.basicaRacial) continue;
-    basicas.push(previa ?? { ...habilidadDe(catalogo.find(e => e.id === id)), basicaRacial: true });
-  }
-  const habilidades = [...basicas, ...propias];
+export function cambiarRaza(p, raza) {
+  const habilidades = (p.habilidades??[]).filter(h=>!h.basicaRacial);
+  const nuevaFicha={...p,raza,habilidades};
+  if(raza?.origenId && raza.origenId===p.raza?.origenId) conservarExtras(raza.reglas,p.raza.reglas);
   const anterior = p.raza?.reglas, nueva = raza?.reglas;
   const mismoBono = anterior?.estadistica === nueva?.estadistica &&
     anterior?.aplicarBono === nueva?.aplicarBono && anterior?.bono === nueva?.bono;
   // No recalcular si el Loremaster bajó una estadística después de crear la ficha.
-  if (mismoBono && limiteVida(p.raza) === limiteVida(raza)) {
+  if (mismoBono) {
     const actual = nueva ? {...raza, bonoAplicado: p.raza.bonoAplicado ?? 0} : raza;
-    return { raza: actual, habilidades };
+    return { raza: actual, habilidades, ...ajustarLimites(nuevaFicha) };
   }
   const base = { ...p.stats };
   if (p.raza?.bonoAplicado) {
     const k = p.raza.reglas.estadistica;
-    base[k] = Math.max(0, Math.min(k === "vida" ? limiteVida(p.raza) : TOPE, base[k] - p.raza.bonoAplicado));
+    base[k] = Math.max(0, Math.min(limite(p,k), base[k] - p.raza.bonoAplicado));
   }
-  const final = aplicarEstadisticas(base, raza);
+  const final = aplicarEstadisticas(base, raza, habilidades);
   // Conservar el daño y la magia gastada. Reaplicar la misma raza no cura ni repite el bono.
   function recurso(k, actual, max) {
     const previo = anterior?.estadistica === k ? (p.raza.bonoAplicado ?? 0) : 0;
@@ -99,6 +91,13 @@ export function cambiarRaza(p, raza, catalogo) {
     return Math.min(max, Math.max(0, actual + nuevo - previo));
   }
   return { ...final, habilidades,
-    vidaActual: recurso("vida", p.vidaActual, limiteVida(raza)),
-    magiaActual: recurso("magia", p.magiaActual, TOPE) };
+    vidaActual: recurso("vida", p.vidaActual, limite(nuevaFicha,"vida")),
+    magiaActual: recurso("magia", p.magiaActual, limite(nuevaFicha,"magia")) };
+}
+
+export function conservarExtras(nueva,previa){
+  for(const e of nueva?.atributos?.extras??[]){
+    const anterior=previa?.atributos?.extras.find(x=>x.nombre===e.nombre);
+    if(anterior)e.valor=Math.min(anterior.valor,e.max);
+  }
 }

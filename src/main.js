@@ -1,6 +1,6 @@
 import {misFondos,fondosVisibles,recordarFondo} from "./preferencias.js";
 import {iniciarMusica, conectarMusica} from "./playlist.js";
-import {editorAvanzado,fondos} from "./avanzado.js";
+import {editorAvanzado,fondos} from "./avanzado.js?v=atributos1";
 import { asegurarSesion } from "./firebase.js";
 import { escucharPersonajes } from "./characters.js";
 import { cerrarEditor } from "./editor-ficha.js";

@@ -8,8 +8,8 @@ import { centrarVista } from "./mapa.js";
 import { rosaDeLosVientos } from "./rosa.js";
 
 import { estado } from "./state.js";
-import { camposRaza } from "./razas-ui.js";
-import { resumenReglas, idsBasicas } from "./razas.js";
+import { camposRaza, camposAtributos } from "./razas-ui.js";
+import { resumenReglas } from "./razas.js";
 
 import { camposVinculos } from "./vinculos-ui.js";
 import { etiquetaStat } from "./vinculos.js";
@@ -117,6 +117,7 @@ function fila(e) {
 
 function formulario(lista) {
   const e = editando === "nuevo" ? null : lista.find((x) => x.id === editando);
+  const atributos = tab==="habilidades"?camposAtributos(e?.atributos):null;
   const vinculos = tab === "habilidades" ? camposVinculos(e) : null;
   const racial = tab === "razas" ? camposRaza(e, entradasDe("habilidades")) : null;
   const nom = h("input", { maxlength: 40, value: e?.nombre ?? "", placeholder: "Nombre", required: "" });
@@ -140,6 +141,7 @@ function formulario(lista) {
         subOpciones: subs ? subs.value.split("\n") : []
       };
       try {
+        if (atributos) datos.atributos=atributos.leer();
         if (vinculos) datos.estadisticas = vinculos.leer();
         if (racial) datos.reglas = racial.leer();
         if (e) await actualizarEntrada(codigoSala, e.id, datos, e);
@@ -153,7 +155,7 @@ function formulario(lista) {
     subs ? h("label", {}, tab === "razas" ? "Subrazas (una por línea)" : "Variantes (una por línea)", subs) : null,
     racial?.vista,
     niveles ? h("label", {}, "Evoluciones desde nivel 1 (una por línea)", niveles) : null,
-    vinculos?.vista,
+    atributos?.vista,vinculos?.vista,
     h("div", { class: "fila" },
       h("button", { type: "submit", class: "btn chico primario" }, "Guardar"),
       h("button", { type: "button", class: "btn chico", onclick: cerrarFormulario }, "Cancelar")));
@@ -161,8 +163,6 @@ function formulario(lista) {
 
 async function quitar(e) {
   if (!estado.puedeAdministrar || estado.codigo !== codigoSala) return;
-  const vinculada = entradasDe("razas").find(r => idsBasicas(r).includes(e.id));
-  if (vinculada) return toast("Cambia primero las habilidades básicas de " + vinculada.nombre + ".", "error");
   if (!confirm(`¿Borrar "${e.nombre}" para todos?`)) return;
   try { await borrarEntrada(codigoSala, e.id, e); }
   catch (err) { toast(traducirError(err), "error"); }

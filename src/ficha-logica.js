@@ -1,4 +1,5 @@
-import { capacidad, cambiarRaza, referenciaRaza, habilidadDe, idsBasicas } from "./razas.js";
+import { ajustarLimites } from "./atributos.js";
+import { conservarExtras, capacidad, cambiarRaza, referenciaRaza, habilidadDe, idsBasicas } from "./razas.js";
 
 export const claveObjeto = (o) => o.origenId ? "id:" + o.origenId : "antiguo:" + o.nombre;
 
@@ -73,6 +74,7 @@ export function aplicarFicha(p, op, entrada, catalogo = []) {
     if (previa?.basicaRacial) hab.basicaRacial = true;
     hab.variante = op.variante || "";
     hab.niveles = [...(entrada.niveles ?? [])];
+    if (previa?.origenId === entrada.id) conservarExtras(hab,previa);
     if (previa?.origenId === entrada.id) hab.nivelActual = Math.min(previa.nivelActual ?? 0, hab.niveles.length);
     lista[op.indice] = hab;
   } else if (op.tipo === "quitarHabilidad" && previa) {
@@ -83,7 +85,7 @@ export function aplicarFicha(p, op, entrada, catalogo = []) {
     if (!Number.isInteger(nivel) || nivel < 0 || nivel > niveles.length) throw new Error("Elige un nivel definido en la base.");
     lista[op.indice] = { ...previa, niveles: [...niveles], nivelActual: nivel };
   } else throw new Error("Elige una ranura ocupada.");
-  return { habilidades: lista };
+  return { habilidades: lista, ...ajustarLimites({...p,habilidades:lista}) };
 }
 
 export function nombreHabilidad(h) {

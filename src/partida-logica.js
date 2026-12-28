@@ -1,5 +1,6 @@
 import { pesoValido } from "./ruleta-logica.js";
-import { STATS, TOPE, limiteVida, reglasRaza, basicasValidas, capacidad } from "./razas.js";
+import { limite,validarAtributos } from "./atributos.js";
+import { STATS, reglasRaza, basicasValidas, capacidad } from "./razas.js";
 import { exigir, validarBase, idValido, entero, texto, objeto } from "./formatos.js";
 import { inventarioActual } from "./ficha-logica.js";
 
@@ -54,9 +55,10 @@ export function validarPartida(p) {
       const bono = r.aplicarBono ? r.bono : 0;
       exigir(entero(v.raza.bonoAplicado ?? 0,Math.min(0,bono),Math.max(0,bono)), "Bono aplicado inválido.");
     } else exigir(v.raza?.bonoAplicado == null, "Faltan las reglas del bono.");
-    const maxVida = limiteVida(v.raza);
-    exigir(STATS.every(k=>entero(v.stats[k],0,k==="vida"?maxVida:TOPE)) &&
-      entero(v.vidaActual,0,maxVida) && entero(v.magiaActual,0,TOPE), "Estadísticas fuera de rango.");
+    for(const h of v.habilidades??[])if(h.atributos)validarAtributos(h.atributos);
+    const maxVida = limite(v,"vida");
+    exigir(STATS.every(k=>entero(v.stats[k],0,limite(v,k))) &&
+      entero(v.vidaActual,0,maxVida) && entero(v.magiaActual,0,limite(v,"magia")), "Estadísticas fuera de rango.");
     exigir(v.spawn == null || referencia(v.spawn,"spawn"), "Punto de partida inválido.");
     exigir(referencia(v.raza,"razas") && texto(v.raza.subraza ?? "",40), "Raza inválida.");
     exigir(entero(v.habilidadesMax,1,3) && entero(v.habilidadesExtra,0,2) && Array.isArray(v.habilidades) && v.habilidades.length <= capacidad(v), "Ranuras inválidas.");

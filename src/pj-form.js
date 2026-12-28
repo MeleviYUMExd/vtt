@@ -1,11 +1,12 @@
 // La selección queda fijada al pasar de etapa. Repetir los dados no repite las ruletas.
+import { extrasFicha } from "./atributos.js";
 import { $, h, toast, traducirError } from "./utils.js";
 import { estado } from "./state.js";
 import { crearPersonaje } from "./characters.js";
 import { elegirRaza, prepararHabilidades, tirarEstadisticas } from "./sorteo.js";
 import { nombreRaza } from "./ficha-logica.js";
 import { entradasDe } from "./compendio.js";
-import { idsBasicas, resumenReglas, STATS, ETIQUETAS } from "./razas.js";
+import { resumenReglas, STATS, ETIQUETAS } from "./razas.js";
 
 function opciones(control, lista, vacia) {
   const anterior = control.value;
@@ -50,7 +51,7 @@ export function iniciarFormPj() {
       seguir.textContent = elegida ? "Usar esta raza" : razas.length ? "Sortear raza" : "Continuar sin raza";
     } else if (paso === 1) {
       manuales.hidden = modo.value !== "manual";
-      const lista = entradasDe("habilidades").filter(e => !idsBasicas(raza).includes(e.id));
+      const lista = entradasDe("habilidades");
       for (const {hab, variante} of filas) {
         opciones(hab, lista, "Ranura libre");
         variantes(variante, lista.find(e => e.id === hab.value), "Sin variante");
@@ -58,8 +59,7 @@ export function iniciarFormPj() {
       for (const {hab} of filas) {
         for (const o of hab.options) o.disabled = !!o.value && filas.some(f => f.hab !== hab && f.hab.value === o.value);
       }
-      const basicas = idsBasicas(raza).map(id => entradasDe("habilidades").find(h => h.id === id)?.nombre ?? "Falta en la base");
-      nota.textContent = basicas.length ? "Básicas de raza · " + basicas.join(", ") : "Hasta tres habilidades iniciales.";
+      nota.textContent = "Hasta tres habilidades iniciales.";
       seguir.textContent = manuales.hidden ? "Sortear habilidades" : "Confirmar habilidades";
     }
   }
@@ -86,6 +86,7 @@ export function iniciarFormPj() {
     resultados.hidden = guardar.hidden = !resultado;
     resultados.replaceChildren();
     if (resultado) {
+      for(const e of extrasFicha(resultado))resultados.append(h("div",{},h("small",{},e.nombre),h("output",{},e.valor+"/"+e.max),h("small",{},e.origen)));
       resultados.append(...STATS.map((k,i) => {
         const dado = resultado.tirada[k], final = resultado.stats[k];
         return h("div", {}, h("small", {}, ETIQUETAS[i]), h("output", {id:"pj-" + k}, String(final)),

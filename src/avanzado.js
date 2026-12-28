@@ -3,9 +3,10 @@ import {misFondos,recordarFondo} from "./preferencias.js";
 import {h,traducirError} from "./utils.js";
 import {estado} from "./state.js";
 import {CATEGORIAS,entradasDe,crearEntrada,borrarEntrada,actualizarEntrada} from "./compendio.js";
-import {camposRaza} from "./razas-ui.js";
+import {limite,extrasFicha,modificarExtras} from "./atributos.js";
+import {camposRaza,camposAtributos} from "./razas-ui.js";
 import {camposVinculos} from "./vinculos-ui.js";
-import {STATS,ETIQUETAS,limiteVida,idsBasicas,TOPE} from "./razas.js";
+import {STATS,ETIQUETAS} from "./razas.js";
 import {db,doc,runTransaction} from "./firebase.js";
 import {elegirArchivo,subirImagen,PARA_FONDO} from "./upload.js";
 import {cambiarFondo} from "./rooms.js";
@@ -38,13 +39,16 @@ function ventana(titulo,personal=false){
 export function editorAvanzado(){
   if(!estado.puedeAdministrar)return;
   const {d,aviso,tarea,codigo}=ventana("Editor avanzado");
+  const prob=boton("Editar probabilidades",editarProbabilidades);
+  prob.classList.add("primario","abrir-probabilidades");
+  d.querySelector("header").after(prob);
   const grupos={...CATEGORIAS,subrazas:"Subrazas",variantes:"Subhabilidades",stats:"Estadísticas"};
   const filtro=h("select",{"aria-label":"Categoría"},Object.entries(grupos).map(([k,v])=>new Option(v,k)));
   const buscar=h("input",{type:"search",placeholder:"Buscar por nombre"});
   const tabla=h("table"),cuerpo=h("tbody");
   let tipo="razas",categoria,stats,subs,orden=0,dir=1;
   const alta=boton("+ Añadir",()=>{buscar.value="";filtrar();fila({nombre:"",categoria},true);});
-  d.append(h("div",{class:"fila"},filtro,buscar,alta,boton("Editar probabilidades",editarProbabilidades),boton("Actualizar",()=>cargar(filtro.value))),
+  d.append(h("div",{class:"fila"},filtro,buscar,alta,boton("Actualizar",()=>cargar(filtro.value))),
     h("div",{class:"rejilla"},tabla),h("small",{},"Guarda cada fila marcada. Las variantes y evoluciones se escriben una por línea."));
   function filtrar(){
     for(const tr of cuerpo.rows)tr.hidden=!tr.cells[0].querySelector("input").value.toLowerCase().includes(buscar.value.toLowerCase());
@@ -59,7 +63,7 @@ export function editorAvanzado(){
     tipo=nuevo;categoria=({subrazas:"razas",variantes:"habilidades"})[tipo]??tipo;
     stats=tipo==="stats";subs=tipo!==categoria;alta.hidden=stats||subs;
     orden=0;dir=1;buscar.value="";aviso.textContent="";
-    const cols=stats?["Personaje",...ETIQUETAS,"Vida actual","Magia actual"]:subs?
+    const cols=stats?["Personaje",...ETIQUETAS,"Vida actual","Magia actual","Estadísticas nuevas"]:subs?
       [CATEGORIAS[categoria],grupos[tipo]]:["Nombre","Descripción",...(categoria==="razas"?["Reglas"]:categoria==="habilidades"?["Evoluciones","Estadísticas"]:[])];
     tabla.replaceChildren(h("thead",{},h("tr",{},cols.map((c,i)=>h("th",{},boton(c+" ↕",()=>{dir=orden===i?-dir:1;orden=i;ordenar(i);}))),h("th",{},"Acciones"))),cuerpo);
     cuerpo.replaceChildren();
@@ -71,15 +75,18 @@ export function editorAvanzado(){
     const tr=h("tr"),celda=x=>tr.append(h("td",{},x));
     const nombre=h("input",{value:e.nombre,maxlength:40,readonly:stats||subs,"aria-label":"Nombre"});
     celda(nombre);
-    let leer=()=>({});
+    let leer=()=>({}),leerExtras=()=>({});
     const marcar=()=>{tr.classList.add("pendiente");aviso.textContent="Cambios pendientes";};
     tr.oninput=tr.onchange=marcar;
     if(stats){
       const campos=[...STATS,"vidaActual","magiaActual"];
       const controles=campos.map((k,i)=>{
-        const input=h("input",{type:"number",required:true,min:0,max:k.startsWith("vida")?limiteVida(e.raza):TOPE,value:i<4?e.stats[k]:e[k],"aria-label":k});
+        const input=h("input",{type:"number",required:true,min:0,max:limite(e,k.replace("Actual","")),value:i<4?e.stats[k]:e[k],"aria-label":k});
         celda(input);return input;
       });
+      const extras=extrasFicha(e).map(x=>({...x,input:h("input",{type:"number",required:true,min:0,max:x.max,value:x.valor,"aria-label":x.nombre})}));
+      celda(h("div",{},extras.length?extras.map(x=>h("label",{},x.nombre+" · "+x.origen+" (máx. "+x.max+")",x.input)):"—"));
+      leerExtras=()=>Object.fromEntries(extras.map(x=>[x.clave,x.input.valueAsNumber]));
       leer=()=>Object.fromEntries(campos.map((k,i)=>{
         if(!controles[i].checkValidity()) throw Error("Revisa el rango de "+k);
         return [i<4?"stats."+k:k,controles[i].valueAsNumber];
@@ -92,13 +99,13 @@ export function editorAvanzado(){
       let extra=()=>({});
       if(categoria==="razas"){
         const r=camposRaza(e,entradasDe("habilidades"));
-        celda(h("details",{},h("summary",{},"Bono, vida y básicas"),r.vista));
+        celda(h("details",{},h("summary",{},"Bono, límites y estadísticas nuevas"),r.vista));
         extra=()=>({reglas:r.leer()});
       }
       if(categoria==="habilidades"){
         const niveles=h("textarea",{rows:3,"aria-label":"Evoluciones"},(e.niveles??[]).join("\n"));celda(niveles);
-        const v=camposVinculos(e,marcar);celda(v.vista);
-        extra=()=>({niveles:lista(niveles,10),estadisticas:v.leer()});
+        const v=camposVinculos(e,marcar),a=camposAtributos(e.atributos);celda(h("div",{},a.vista,v.vista));
+        extra=()=>({niveles:lista(niveles,10),estadisticas:v.leer(),atributos:a.leer()});
       }
       leer=()=>({nombre:nombre.value,descripcion:desc.value,...extra()});
     }
@@ -106,12 +113,16 @@ export function editorAvanzado(){
       const valores=leer();
       if(stats){
         const ref=doc(db,"salas",codigo,"personajes",e.id);
-        await runTransaction(db,async tx=>{
+        const extras=leerExtras();
+        const cambios=await runTransaction(db,async tx=>{
           const actual=(await tx.get(ref)).data();
           if(!actual||Object.keys(valores).some(k=>k.includes(".")?actual.stats[k.slice(6)]!==e.stats[k.slice(6)]:actual[k]!==e[k]))throw Error("Ficha modificada. Actualiza la tabla.");
-          tx.update(ref,valores);
+          if(JSON.stringify(extrasFicha(actual))!==JSON.stringify(extrasFicha(e)))throw Error("Las estadísticas cambiaron. Actualiza la tabla.");
+          const cambios=modificarExtras(actual,extras);
+          tx.update(ref,{...valores,...cambios});
+          return cambios;
         });
-        e={...e,stats:Object.fromEntries(STATS.map(k=>[k,valores["stats."+k]])),vidaActual:valores.vidaActual,magiaActual:valores.magiaActual};
+        e={...e,...cambios,stats:Object.fromEntries(STATS.map(k=>[k,valores["stats."+k]])),vidaActual:valores.vidaActual,magiaActual:valores.magiaActual};
       }else{
         if(subs&&e.subOpciones?.some(s=>!valores.subOpciones.includes(s))&&!confirm("¿Sustituir o quitar las variantes anteriores?"))return;
         const datos={...e,...valores};
@@ -125,7 +136,6 @@ export function editorAvanzado(){
     const borrar=boton("Borrar",tarea(async()=>{
       if(!confirm("¿Borrar "+(e.nombre||"esta fila")+"?"))return;
       if(!nueva){
-        if(entradasDe("razas").some(r=>idsBasicas(r).includes(e.id)))throw Error("Una raza utiliza esta habilidad básica.");
         await borrarEntrada(codigo,e.id,e);
       }
       tr.remove();

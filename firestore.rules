@@ -17,7 +17,37 @@ service cloud.firestore {
       return esTitular(c) || (esMiembro(c) && miFicha(c).data.get('subLoremaster', false) == true);
     }
 
-    function statValida(v) { return v is number && v >= 0 && v <= 15; }
+    function extraValida(lista,i) {
+      return lista.size() <= i || (lista[i].nombre is string && lista[i].nombre.size()>0 && lista[i].nombre.size()<=30
+        && lista[i].max is int && lista[i].max>0 && lista[i].valor is int && lista[i].valor>=0 && lista[i].valor<=lista[i].max);
+    }
+    function atributosValidos(a) {
+      let l=a.limites;
+      let e=a.extras;
+      return l is map && l.keys().hasOnly(['vida','magia','fuerza','encanto'])
+        && l.get('vida',1) is int && l.get('vida',1)>0 && l.get('magia',1) is int && l.get('magia',1)>0
+        && l.get('fuerza',1) is int && l.get('fuerza',1)>0 && l.get('encanto',1) is int && l.get('encanto',1)>0
+        && e is list && e.size()<=3 && extraValida(e,0) && extraValida(e,1) && extraValida(e,2);
+    }
+    function topes(h,i) {
+      return h.size()>i ? h[i].get('atributos',{}).get('limites',{}) : {};
+    }
+    function maximos(h,r) {
+      let a=topes(h,0);
+      let b=topes(h,1);
+      let c=topes(h,2);
+      let d=topes(h,3);
+      let e=topes(h,4);
+      let l=r.get('atributos',{}).get('limites',{});
+      let vida=r.get('aplicarVida', false) ? r.vidaMax : 15;
+      return {
+        'vida': a.get('vida',b.get('vida',c.get('vida',d.get('vida',e.get('vida',vida))))),
+        'fuerza': a.get('fuerza',b.get('fuerza',c.get('fuerza',d.get('fuerza',e.get('fuerza',l.get('fuerza',15)))))),
+        'magia': a.get('magia',b.get('magia',c.get('magia',d.get('magia',e.get('magia',l.get('magia',15)))))),
+        'encanto': a.get('encanto',b.get('encanto',c.get('encanto',d.get('encanto',e.get('encanto',l.get('encanto',15))))))
+      };
+    }
+    function statValida(v,m) { return v is number && v >= 0 && v <= m; }
 
     function basicaValida(ids, i) {
       return ids.size() <= i || (ids[i] is string && ids[i].size() > 0 && ids[i].size() <= 120 && !ids[i].matches('.*/.*'));
@@ -25,7 +55,8 @@ service cloud.firestore {
 
     function reglasRazaValidas(r) {
       return r is map
-        && r.keys().hasOnly(['estadistica','bono','aplicarBono','vidaMax','aplicarVida','basicasActivas','basicas'])
+        && r.keys().hasOnly(['estadistica','bono','aplicarBono','vidaMax','aplicarVida','basicasActivas','basicas','atributos'])
+        && (!('atributos' in r) || atributosValidos(r.atributos))
         && r.estadistica in ['vida','fuerza','magia','encanto']
         && r.bono is int && r.bono >= -9007199254740991 && r.bono <= 9007199254740991 && r.aplicarBono is bool
         && r.vidaMax is int && r.vidaMax >= 1 && r.vidaMax <= 9007199254740991 && r.aplicarVida is bool
@@ -39,19 +70,19 @@ service cloud.firestore {
     function personajeValido(d) {
       let raza = d.get('raza', null) is map ? d.raza : {};
       let r = raza.get('reglas', {});
-      let maxVida = r.get('aplicarVida', false) ? r.vidaMax : 15;
+      let m=maximos(d.habilidades,r);
       let basicas = r.get('basicasActivas', false) ? 4 : 0;
       return d.nombre is string
         && d.nombre.size() >= 1 && d.nombre.size() <= 30
         && d.estado in ['vivo', 'muerto']
         && (!('reglas' in raza) || reglasRazaValidas(r))
         && raza.get('bonoAplicado', 0) is int
-        && d.stats.vida is number && d.stats.vida >= 0 && d.stats.vida <= maxVida
-        && statValida(d.stats.fuerza)
-        && statValida(d.stats.magia)
-        && statValida(d.stats.encanto)
-        && d.vidaActual is number && d.vidaActual >= 0 && d.vidaActual <= maxVida
-        && d.magiaActual is number && statValida(d.magiaActual)
+        && d.stats.vida is number && d.stats.vida >= 0 && d.stats.vida <= m.vida
+        && statValida(d.stats.fuerza,m.fuerza)
+        && statValida(d.stats.magia,m.magia)
+        && statValida(d.stats.encanto,m.encanto)
+        && d.vidaActual is number && d.vidaActual >= 0 && d.vidaActual <= m.vida
+        && d.magiaActual is number && statValida(d.magiaActual,m.magia)
         && d.habilidadesMax is number && d.habilidadesMax >= 1 && d.habilidadesMax <= 3
         && d.habilidadesExtra is number && d.habilidadesExtra >= 0 && d.habilidadesExtra <= 2
         && d.habilidades is list
@@ -70,7 +101,8 @@ service cloud.firestore {
     }
 
     function compendioValido(d) {
-      return d.keys().hasOnly(['categoria','nombre','descripcion','subOpciones','niveles','creadoPor','creadoEn','autorArchivo','reglas','estadisticas'])
+      return d.keys().hasOnly(['categoria','nombre','descripcion','subOpciones','niveles','creadoPor','creadoEn','autorArchivo','reglas','estadisticas','atributos'])
+        && (!('atributos' in d) || (d.categoria == 'habilidades' && atributosValidos(d.atributos)))
         && (!('estadisticas' in d) || (d.categoria == 'habilidades' && d.estadisticas is list
           && d.estadisticas.size() <= 3 && d.estadisticas.toSet().size() == d.estadisticas.size()
           && d.estadisticas.hasOnly(['vida','fuerza','magia','encanto'])))

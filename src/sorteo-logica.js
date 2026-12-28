@@ -1,7 +1,7 @@
 // src/sorteo-logica.js
 import { sectores, pesoValido, claveVariante, valorDado, disponibles } from "./ruleta-logica.js";
 
-import { STATS, ETIQUETAS, referenciaRaza, aplicarEstadisticas, idsBasicas, habilidadDe } from "./razas.js";
+import { STATS, ETIQUETAS, referenciaRaza, aplicarEstadisticas, habilidadDe } from "./razas.js";
 export { STATS };
 
 async function girar(deps, grupo, titulo, nombres, claves) {
@@ -59,19 +59,13 @@ export async function elegirRaza(deps, nombre, opciones = {}) {
 
 export async function prepararHabilidades(deps, nombre, raza, manuales) {
   const buscar = id => deps.entradas("habilidades").find(e => e.id === id);
-  const habilidades = [], usadas = [...idsBasicas(raza)];
-  for (const id of usadas) {
-    const entrada = buscar(id);
-    if (!entrada) throw new Error("Falta una habilidad básica. Revisa la raza en Datos.");
-    const variante = await sortearVariante(deps, entrada);
-    habilidades.push({ ...habilidadDe(entrada, variante), basicaRacial: true });
-  }
+  const habilidades = [], usadas = [];
   let habilidadesMax;
   if (manuales) {
     if (manuales.length > 3) throw new Error("Hay hasta tres ranuras iniciales.");
     habilidadesMax = Math.max(1, manuales.length);
     for (const {id, variante} of manuales) {
-      if (usadas.includes(id)) throw new Error("La habilidad ya está equipada o es básica de la raza.");
+      if (usadas.includes(id)) throw new Error("La habilidad ya está equipada.");
       habilidades.push(habilidadDe(buscar(id), variante));
       usadas.push(id);
     }
@@ -99,7 +93,7 @@ export async function tirarEstadisticas(deps, nombre, preparado) {
   const valores = STATS.map(() => valorDado(0, 4, deps.rng));
   await deps.dados("Estadísticas de " + nombre, 4, valores, ETIQUETAS);
   const tirada = Object.fromEntries(STATS.map((k, i) => [k, valores[i]]));
-  return { ...preparado, tirada, ...aplicarEstadisticas(tirada, preparado.raza) };
+  return { ...preparado, tirada, ...aplicarEstadisticas(tirada, preparado.raza, preparado.habilidades) };
 }
 
 export async function sortearPersonaje(deps, nombre, opciones) {

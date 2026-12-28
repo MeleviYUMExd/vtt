@@ -334,3 +334,10 @@ dialog.fondos {width:min(94vw,40rem)}
 .fondo-inicio {position:absolute;top:1rem;right:1rem;display:flex;gap:.5rem;z-index:2}
 .fondo-inicio .btn {background:#281709ed;color:var(--texto)}
 .fondo-inicio .btn:hover {background:#523217}
+
+.gestion .abrir-probabilidades { width:100%; flex:none; min-height:2.7rem; }
+.atributos .par-reglas { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem }
+.atributos .extra-stat { display:grid; grid-template-columns:1.5fr 1fr 1fr auto; gap:.3rem; align-items:end; margin:.6rem 0 }
+.atributos label,.atributos input { min-width:0; width:100%; display:block }
+.atributos .btn { margin-top:.5rem }
+.gestion td:has(.atributos) { min-width:22rem }
