@@ -96,7 +96,7 @@ function pintar(desdeSnapshot = false) {
     h("div", { class: "datos-barra" },
       tab === "objetos" ? null : h("button", { class: "btn chico primario", disabled: lista.length ? false : "", onclick: () => girar(tab) }, "🎡 Girar ruleta"),
       estado.puedeAdministrar ? h("button", { class: "btn chico", onclick: () => { editando = "nuevo"; pintar(); } }, "+ Añadir") : null),
-    estado.puedeAdministrar && editando ? formulario(lista) : null,
+    ...(estado.puedeAdministrar && editando ? [formulario(lista)] : []),
     h("ul", { class: "lista datos-lista" },
       ...(lista.length ? lista.map(fila) : [h("li", { class: "vacio" }, "Aún no hay entradas")]))
   );

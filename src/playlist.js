@@ -263,7 +263,7 @@ function pintar(){
     lista.prepend(h("strong",{},"Cola de la sala · "+cola.length),
       h("small",{class:"sigue-cola"},nombre?(actual?"A continuación · ":"Primera en la cola · ")+nombre:
         pendiente()?"Cargando lista…":"Sin canciones pendientes"),
-      admin()?null:h("small",{},"Solo el Loremaster y el Sub-Loremaster pueden editar la cola."));
+      ...(admin()?[]:[h("small",{},"Solo el Loremaster y el Sub-Loremaster pueden editar la cola.")]));
   }else if(cola.length)lista.prepend(h("strong",{},"Mis canciones y listas"));
   if(sala&&personal.length){
     lista.append(h("strong",{},"Mis listas del menú · privadas"));

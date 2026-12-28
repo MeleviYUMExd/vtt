@@ -208,7 +208,19 @@ dialog.archivos::backdrop {background:#0009}
 .tarjeta:focus {outline:3px solid var(--resalte);outline-offset:-4px}
 #mapa:focus-visible {outline:2px solid var(--laton);outline-offset:-3px}
 #mapa {touch-action:none}
-.barra {flex-wrap:wrap}
+.barra {
+  flex-wrap:nowrap; min-width:0; white-space:nowrap;
+  overflow-x:auto; scrollbar-width:thin; scrollbar-color:var(--borde) transparent;
+  gap:.75rem; padding:.35rem .85rem;
+}
+.barra-izq,.barra-der {flex:none;flex-wrap:nowrap;gap:clamp(.35rem,.43vw,.65rem)}
+.barra .btn.chico {padding-inline:clamp(.42rem,.48vw,.7rem)}
+#dueno-token {width:8rem;max-width:8rem;text-overflow:ellipsis}
+@media(max-width:1600px){
+  .barra {gap:.45rem;padding-inline:.5rem}
+  .barra .btn.chico {padding-inline:.35rem}
+  .barra .marca {font-size:1.08rem}
+}
 #control-dueno {display:flex;align-items:center;gap:.35rem}
 [hidden], #control-dueno[hidden] {display:none!important}
 #vista-juego .acciones {flex-wrap:wrap}
