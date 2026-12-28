@@ -111,7 +111,7 @@ service cloud.firestore {
         && d.nombre is string && d.nombre.size() >= 1 && d.nombre.size() <= 40
         && d.descripcion is string && d.descripcion.size() <= 300
         && d.get("niveles", []) is list && d.get("niveles", []).size() <= 10
-        && d.subOpciones is list && d.subOpciones.size() <= (d.categoria == 'razas' ? 200 : 30);
+        && d.subOpciones is list && d.subOpciones.size() <= (d.categoria in ['razas','habilidades'] ? 200 : 30);
     }
 
     function ruletaValida(d, uid) {

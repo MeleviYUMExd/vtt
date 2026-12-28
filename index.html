@@ -146,6 +146,13 @@
   </div>
 
   <div id="toasts" aria-live="polite"></div>
-  <script type="module" src="src/main.js?v=barra1"></script>
+  <script type="importmap">
+    {"imports":{
+      "./src/compendio-logica.js":"./src/compendio-logica.js?v=habilidades200",
+      "./src/datos.js":"./src/datos.js?v=habilidades200",
+      "./src/formatos.js":"./src/formatos.js?v=habilidades200"
+    }}
+  </script>
+  <script type="module" src="src/main.js?v=habilidades200"></script>
 </body>
 </html>

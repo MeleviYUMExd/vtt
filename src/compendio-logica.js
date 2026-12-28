@@ -6,7 +6,7 @@ export const CATEGORIAS = {
   razas: "Razas", objetos: "Objetos", spawn: "Spawn", habilidades: "Habilidades"
 };
 
-export const limiteVariantes = categoria => categoria === "razas" ? 200 : 30;
+export const limiteVariantes = categoria => ["razas", "habilidades"].includes(categoria) ? 200 : 30;
 
 function listaTextos(valores, maximo) {
   if (!Array.isArray(valores)) return [];

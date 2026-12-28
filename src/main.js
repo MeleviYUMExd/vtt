@@ -1,6 +1,6 @@
 import {fondosVisibles} from "./preferencias.js?v=mapasala";
 import {iniciarMusica, conectarMusica} from "./playlist.js?v=barra1";
-import {editorAvanzado,fondos} from "./avanzado.js?v=mapasala";
+import {editorAvanzado,fondos} from "./avanzado.js?v=habilidades200";
 import { asegurarSesion } from "./firebase.js";
 import { escucharPersonajes } from "./characters.js";
 import { cerrarEditor } from "./editor-ficha.js";
