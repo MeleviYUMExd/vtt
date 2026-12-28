@@ -1,3 +1,4 @@
+import { limiteVariantes } from "./compendio-logica.js";
 import {sectores,claveVariante,pesoValido} from "./ruleta-logica.js";
 import {misFondos,recordarFondo} from "./preferencias.js";
 import {h,traducirError} from "./utils.js";
@@ -89,8 +90,12 @@ export function editorAvanzado(){
         return [i<4?"stats."+k:k,controles[i].valueAsNumber];
       }));
     }else if(subs){
-      const area=h("textarea",{rows:4,"aria-label":grupos[tipo]},(e.subOpciones??[]).join("\n"));celda(area);
-      leer=()=>({subOpciones:lista(area,30)});
+      const area=h("textarea",{rows:4,"aria-label":grupos[tipo]},(e.subOpciones??[]).join("\n"));
+      const cuenta=h("small");
+      area.oninput=()=>{cuenta.textContent=area.value.split("\n").filter(x=>x.trim()).length+" / "+limiteVariantes(categoria);};
+      area.oninput();
+      celda(h("div",{},area,cuenta));
+      leer=()=>({subOpciones:lista(area,limiteVariantes(categoria))});
     }else{
       const desc=h("textarea",{maxlength:300,rows:2,"aria-label":"Descripción"},e.descripcion??"");celda(desc);
       let extra=()=>({});

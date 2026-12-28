@@ -6,6 +6,8 @@ export const CATEGORIAS = {
   razas: "Razas", objetos: "Objetos", spawn: "Spawn", habilidades: "Habilidades"
 };
 
+export const limiteVariantes = categoria => categoria === "razas" ? 200 : 30;
+
 function listaTextos(valores, maximo) {
   if (!Array.isArray(valores)) return [];
   const vistos = new Set();
@@ -28,7 +30,9 @@ export function limpiarEntrada(d = {}) {
   if (!nombre) throw new Error("El nombre es obligatorio.");
   const descripcion = String(d.descripcion ?? "").trim().slice(0, 300);
   const admiteOpciones = ["habilidades", "razas"].includes(d.categoria);
-  const subOpciones = admiteOpciones ? listaTextos(d.subOpciones, 30) : [];
+  const max = limiteVariantes(d.categoria);
+  const subOpciones = admiteOpciones ? listaTextos(d.subOpciones, max + 1) : [];
+  if (subOpciones.length > max) throw Error("Se permiten hasta " + max + " variantes por entrada.");
   const entrada = { categoria: d.categoria, nombre, descripcion, subOpciones };
   if (d.categoria === "habilidades") entrada.niveles = listaTextos(d.niveles, 10);
   if(d.atributos!==undefined){

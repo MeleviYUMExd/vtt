@@ -1,3 +1,4 @@
+import { limiteVariantes } from "./compendio-logica.js";
 // Panel Datos con las 4 bases del compendio.
 import { h, toast, traducirError } from "./utils.js";
 import {
@@ -109,6 +110,8 @@ function fila(e) {
       e.reglas ? h("small", { class: "resumen-reglas" }, resumenReglas(e)) : null,
       e.estadisticas?.length ? h("small", {class:"resumen-reglas"}, e.estadisticas.map(etiquetaStat).join(" · ")) : null,
       e.descripcion ? h("small", {}, e.descripcion) : null,
+      e.subOpciones?.length > 12 ? h("details",{},h("summary",{},"Ruleta extra · "+e.subOpciones.length+" opciones"),
+        h("small",{class:"dato-sub"},e.subOpciones.join(", "))) :
       e.subOpciones?.length ? h("small", { class: "dato-sub" }, "Ruleta extra: " + e.subOpciones.join(", ")) : null),
     estado.puedeAdministrar ? h("span", { class: "acciones" },
       h("button", { class: "btn chico", title: "Editar", onclick: () => { editando = e.id; pintar(); } }, "✎"),
@@ -128,6 +131,11 @@ function formulario(lista) {
         (e?.subOpciones ?? []).join("\n"))
     : null;
 
+  const cuenta=h("small");
+  if(subs){
+    subs.oninput=()=>{cuenta.textContent=subs.value.split("\n").filter(x=>x.trim()).length+" / "+limiteVariantes(tab);};
+    subs.oninput();
+  }
   return h("form", {
     class: "datos-form",
     onsubmit: async (ev) => {
@@ -152,7 +160,7 @@ function formulario(lista) {
   },
     h("label", {}, "Nombre", nom),
     h("label", {}, "Descripción", des),
-    subs ? h("label", {}, tab === "razas" ? "Subrazas (una por línea)" : "Variantes (una por línea)", subs) : null,
+    subs ? h("label", {}, tab === "razas" ? "Subrazas (una por línea)" : "Variantes (una por línea)", subs, cuenta) : null,
     racial?.vista,
     niveles ? h("label", {}, "Evoluciones desde nivel 1 (una por línea)", niveles) : null,
     atributos?.vista,vinculos?.vista,

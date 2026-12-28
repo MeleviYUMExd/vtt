@@ -1,4 +1,4 @@
-import { CATEGORIAS, limpiarEntrada } from "./compendio-logica.js";
+import { CATEGORIAS, limiteVariantes, limpiarEntrada } from "./compendio-logica.js";
 
 export const columnas = ["id", "categoria", "nombre", "descripcion", "subOpciones", "niveles", "reglas", "estadisticas", "atributos"];
 export function exigir(ok, mensaje) { if (!ok) throw new Error(mensaje); }
@@ -30,7 +30,7 @@ export function validarBase(filas, categoria = "") {
       const id = fila.id;
       exigir(idValido(id) && !ids.has(id), "ID inválido o duplicado.");
       ids.add(id);
-      const subOpciones = opciones(fila.subOpciones,"Variantes",30);
+      const subOpciones = opciones(fila.subOpciones,"Variantes",limiteVariantes(fila.categoria));
       const niveles = opciones(fila.niveles,"Evoluciones",10);
       exigir(!subOpciones.length || ["razas","habilidades"].includes(fila.categoria), "Esta base no admite variantes.");
       exigir(!niveles.length || fila.categoria === "habilidades", "Solo las habilidades evolucionan.");

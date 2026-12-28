@@ -111,7 +111,7 @@ service cloud.firestore {
         && d.nombre is string && d.nombre.size() >= 1 && d.nombre.size() <= 40
         && d.descripcion is string && d.descripcion.size() <= 300
         && d.get("niveles", []) is list && d.get("niveles", []).size() <= 10
-        && d.subOpciones is list && d.subOpciones.size() <= 30;
+        && d.subOpciones is list && d.subOpciones.size() <= (d.categoria == 'razas' ? 200 : 30);
     }
 
     function ruletaValida(d, uid) {
@@ -119,7 +119,7 @@ service cloud.firestore {
         && d.id is string && d.id.size() <= 60
         && d.tipo in ['ruleta','dados']
         && d.titulo is string && d.titulo.size() <= 80
-        && d.opciones is list && d.opciones.size() <= 60
+        && d.opciones is list && d.opciones.size() <= (d.tipo == 'ruleta' ? 200 : 60)
         && (!('pesos' in d) || (d.tipo == 'ruleta' && d.pesos is list && d.pesos.size() == d.opciones.size()))
         && d.resultado is number
         && (d.tipo == 'dados' || (d.opciones.size() >= 1 && d.resultado >= 0 && d.resultado < d.opciones.size()))
