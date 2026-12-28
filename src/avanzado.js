@@ -148,18 +148,21 @@ export function editorAvanzado(){
   filtro.onchange=()=>cargar(filtro.value);buscar.oninput=filtrar;cargar(tipo);
 }
 
-export function fondos(compartido=false){
+export function fondos(compartido=false,mapa=false){
+  if(mapa&&!estado.puedeAdministrar)return;
   compartido=compartido===true && estado.puedeAdministrar;
-  const {d,tarea,codigo}=ventana(compartido?"Fondos de la sala":"Mis fondos",!compartido);
-  d.append(h("small",{},compartido?"Para todos en esta sala. Las preferencias personales tienen prioridad.":"Solo para ti en todas las salas de este navegador. Restablecer muestra el fondo de la sala."));
-  if(estado.puedeAdministrar)d.append(boton(compartido?"Mis fondos":"Editar fondos compartidos",()=>{d.close();fondos(!compartido);}));
+  const {d,tarea,codigo}=ventana(mapa?"Mapa de la sala":compartido?"Fondos de la sala":"Mis fondos",!compartido);
+  d.append(h("small",{},mapa?"Todos en esta sala verán el mismo mapa, posición y tamaño.":compartido?"Para todos en esta sala. Las preferencias personales tienen prioridad.":"Solo para ti en todas las salas de este navegador. Restablecer muestra el fondo de la sala."));
+  if(!mapa&&estado.puedeAdministrar)d.append(boton(compartido?"Mis fondos":"Editar fondos compartidos",()=>{d.close();fondos(!compartido);}));
 
   d.classList.add("fondos");
   for(const [campo,titulo] of [["paisajeUrl","Paisaje · cielo y pasto"],["fondoGeneral","Interfaz y panel Datos"],["fondoUrl","Mapa sobre el paisaje"]]){
+    if((campo==="fondoUrl")!==mapa)continue;
+    const anterior=mapa?misFondos():null;
     const valor=(compartido?estado.configSala:misFondos())?.[campo]??"";
     const url=h("input",{type:"url",placeholder:"https://…",value:valor,"aria-label":"URL de "+titulo});
     const imagen=h("img",{alt:"Vista previa",hidden:!valor,...(valor?{src:valor}:{})});
-    async function aplicar(texto){
+    async function aplicar(texto,rect=null){
       const ruta=texto.trim();
       if(ruta){
         if(!/^https:\/\//i.test(ruta)||ruta.length>500)throw Error("Usa una URL HTTPS válida de hasta 500 caracteres.");
@@ -168,7 +171,7 @@ export function fondos(compartido=false){
       }
       if(!d.open||estado.codigo!==codigo||(compartido&&!estado.puedeAdministrar))return;
       if(!compartido)recordarFondo(campo,ruta);
-      else await cambiarFondo(codigo,ruta,campo==="paisajeUrl"?campo:campo==="fondoGeneral");
+      else await cambiarFondo(codigo,ruta,campo==="paisajeUrl"?campo:campo==="fondoGeneral",rect);
       url.value=ruta;imagen.hidden=!ruta;if(ruta)imagen.src=ruta;else imagen.removeAttribute("src");
     }
     const subir=boton("Subir imagen",tarea(async()=>{
@@ -178,7 +181,8 @@ export function fondos(compartido=false){
     subir.classList.add("primario");
     d.append(h("section",{},h("h3",{},titulo),
       campo==="fondoUrl"?h("small",{},"Doble clic en el mapa para moverlo. Arrastra una esquina para cambiar el tamaño. Esc para terminar."):null,
-      h("div",{class:"fila"},subir,boton("Restablecer",tarea(()=>aplicar("")))),
+      h("div",{class:"fila"},subir,boton(mapa?"Quitar mapa":"Restablecer",tarea(()=>aplicar("")))),
+      anterior?.fondoUrl?boton("Compartir mi mapa anterior",tarea(()=>aplicar(anterior.fondoUrl,anterior.fondoRect))):null,
       !compartido && estado.configSala?.[campo] ? boton("Usar el de esta sala en todas",tarea(()=>aplicar(estado.configSala[campo]))) : null,
       imagen,h("details",{},h("summary",{},"Usar enlace"),url,
         boton("Aplicar URL",tarea(()=>{if(!url.value.trim())throw Error("Escribe una URL.");return aplicar(url.value);})))));

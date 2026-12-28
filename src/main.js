@@ -1,6 +1,6 @@
-import {misFondos,fondosVisibles,recordarFondo} from "./preferencias.js";
-import {iniciarMusica, conectarMusica} from "./playlist.js";
-import {editorAvanzado,fondos} from "./avanzado.js?v=atributos1";
+import {fondosVisibles} from "./preferencias.js?v=mapasala";
+import {iniciarMusica, conectarMusica} from "./playlist.js?v=salasync";
+import {editorAvanzado,fondos} from "./avanzado.js?v=mapasala";
 import { asegurarSesion } from "./firebase.js";
 import { escucharPersonajes } from "./characters.js";
 import { cerrarEditor } from "./editor-ficha.js";
@@ -223,7 +223,7 @@ $("#btn-espera-salir").addEventListener("click", salir);
 /* ---------- JUEGO ---------- */
 function aplicarFondos(){
   const config=fondosVisibles(estado.configSala??{});
-  permitirEdicion(estado.puedeAdministrar || !!misFondos().fondoUrl);
+  permitirEdicion(estado.puedeAdministrar);
   const fondo = config.fondoGeneral;
   const juego = $("#vista-juego");
   juego.classList.toggle("personalizado",!!fondo);
@@ -238,7 +238,7 @@ function pintarCabecera() {
   $("#juego-rol").textContent = estado.esLoremaster ? "Loremaster" : estado.esSubLoremaster ? "Sub-Loremaster" : "Jugador";
   configurarUsuario(estado.uid, estado.puedeAdministrar);
   aplicarFondos();
-  for (const id of ["#control-dueno", "#btn-entregar-token", "#btn-archivos", "#btn-cupo", "#btn-avanzado"]) $(id).hidden = !estado.puedeAdministrar;
+  for (const id of ["#btn-mapa-sala", "#control-dueno", "#btn-entregar-token", "#btn-archivos", "#btn-cupo", "#btn-avanzado"]) $(id).hidden = !estado.puedeAdministrar;
   $("#btn-reanudar").hidden = !(estado.puedeAdministrar && estado.configSala?.turnosEnEspera);
   $("#btn-fondo").hidden = false;
   $("#panel-espera").hidden = !estado.puedeAdministrar;
@@ -317,7 +317,8 @@ $("#btn-invitar").addEventListener("click", async () => {
 });
 
 $("#btn-avanzado").onclick=editorAvanzado;
-$("#btn-fondo").onclick=fondos;
+$("#btn-fondo").onclick=()=>fondos();
+$("#btn-mapa-sala").onclick=()=>fondos(true,true);
 
 $("#btn-vista-movil").onclick = ev => {
   const fichas = $("#vista-juego").classList.toggle("movil-fichas");
@@ -393,9 +394,9 @@ iniciarRuleta();
 iniciarDatos(document.querySelector(".tablero"));
 agregarRedesLogin();
 iniciarMusica();
-alSoltarFondo((r) => accion(() => misFondos().fondoUrl
-  ? recordarFondo("fondoRect", r)
-  : salas.guardarFondoRect(estado.codigo, r)));
+alSoltarFondo(r=>{
+  if(estado.puedeAdministrar)accion(()=>salas.guardarFondoRect(estado.codigo,r));
+});
 onTokenSoltado((id, r) => actualizarToken(estado.codigo, id, r).catch(e => {
   descartarArrastre(id); toast(traducirError(e), "error");
 }));

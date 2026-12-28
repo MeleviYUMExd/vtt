@@ -40,11 +40,29 @@ function posicion(){
   const t=actual?.fecha?.toMillis?.()??Date.now();
   return Math.max(0,(actual?.segundos??0)+(actual?.pausa?0:(Date.now()-t)/1000));
 }
+const enCurso=h("div",{class:"en-curso"});
+let sonando="", resolviendo="", espera, sesion=0, confirmado="";
+const pendiente=()=>actual?.tipo==="lista"&&!actual.videos?.length;
+const video=()=>actual?.tipo==="lista"?actual.videos?.[actual.indice]:actual?.id;
+const version=()=>actual?.revision??"";
+function reiniciar(){
+  clearTimeout(espera);
+  sesion++;
+  listo=false;resolviendo=cargado=sonando=confirmado="";
+  player?.destroy?.();player=null;visor.replaceChildren();
+}
 function sincronizar(forzar=false){
   if(!actual){
-    if(listo)player.stopVideo();
-    cargado="";visor.hidden=sonido.hidden=true;titulo.textContent="Playlist";aviso.textContent="";
+    if(player)reiniciar();
+    visor.hidden=sonido.hidden=true;titulo.textContent="Playlist";aviso.textContent="";
     desplegar(abierto);return;
+  }
+  if(resolviendo&&(!pendiente()||resolviendo!==version()))reiniciar();
+  if(pendiente()&&sala&&(!admin()||actual.autor!==estado.uid)){
+    if(player)reiniciar();
+    panel.hidden=false;visor.hidden=sonido.hidden=true;
+    titulo.textContent=actual.nombre;aviso.textContent="Esperando las pistas del director de la sala…";
+    return;
   }
   panel.hidden=visor.hidden=sonido.hidden=false;
   titulo.textContent=actual.nombre;
@@ -60,41 +78,83 @@ function sincronizar(forzar=false){
     }
     return;
   }
-  const tiempo=posicion(), llave=clave(actual)+":"+actual.indice;
-  if(cargado!==llave){
-    cargado=llave;aviso.textContent="";
-    const metodo=actual.pausa?"cue":"load";
-    if(actual.tipo==="lista")player[metodo+"Playlist"]({list:actual.id,listType:"playlist",index:actual.indice,startSeconds:tiempo});
-    else player[metodo+"VideoById"]({videoId:actual.id,startSeconds:tiempo});
+  if(pendiente()){
+    if(resolviendo&&!forzar)return;
+    if(!resolviendo&&cargado){reiniciar();crearPlayer();return;}
+    const rev=resolviendo=version()||"anterior";
+    const ciclo=sesion;
+    aviso.textContent="Cargando la lista de YouTube…";
+    player.cuePlaylist({list:actual.id,listType:"playlist",index:0});
+    let intentos=0;
+    function consultar(){
+      if(ciclo!==sesion||resolviendo!==rev||!pendiente())return;
+      const videos=player.getPlaylist?.()?.filter(id=>/^[a-zA-Z0-9_-]{11}$/.test(id));
+      if(videos?.length){
+        const indice=Math.min(actual.indice||0,videos.length-1);
+        emitir({...actual,videos},indice,0,actual.pausa,version());
+      }else if(++intentos<60)espera=setTimeout(consultar,250);
+      else aviso.textContent="No se pudo abrir la lista. Prueba una lista pública o usa Solo esta canción.";
+    }
+    clearTimeout(espera);espera=setTimeout(consultar,250);
+    return;
+  }
+  const tiempo=posicion(), id=video();
+  if(cargado!==id||forzar&&player.getVideoData?.().video_id!==id){
+    cargado=id;sonando="";aviso.textContent="";
+    player[actual.pausa?"cueVideoById":"loadVideoById"]({videoId:id,startSeconds:tiempo});
   }else{
-    if(forzar||Math.abs(player.getCurrentTime()-tiempo)>3)player.seekTo(tiempo,true);
+    if(forzar||Math.abs(player.getCurrentTime()-tiempo)>1.5)player.seekTo(tiempo,true);
     if(actual.pausa)player.pauseVideo();else player.playVideo();
   }
   audio();
 }
 function crearPlayer(){
   if(!actual||player)return;
+  const ciclo=++sesion;
   const nodo=h("div");visor.replaceChildren(nodo);
   player=new YT.Player(nodo,{width:"100%",height:"210",playerVars:{playsinline:1,origin:location.origin},
-    events:{onReady:()=>{listo=true;sincronizar();},
-      onAutoplayBlocked:()=>{aviso.textContent="Pulsa Escuchar para activar YouTube.";},
-      onError:()=>{aviso.textContent="YouTube no permite reproducir este enlace aquí. Prueba otro.";},
+    events:{onReady:()=>{if(ciclo===sesion){listo=true;sincronizar();}},
+      onAutoplayBlocked:()=>{if(ciclo===sesion)aviso.textContent="Pulsa Escuchar para activar YouTube.";},
+      onError:()=>{if(ciclo===sesion)aviso.textContent="YouTube no permite reproducir este enlace aquí. Prueba otro.";},
       onStateChange:e=>{
-        if(!actual||!listo)return;
-        if(e.data===1)aviso.textContent="";
-        if(sala&&(!estado.puedeAdministrar||actual.autor!==estado.uid))return;
-        if(actual.tipo==="lista"&&e.data===1){
-          const i=player.getPlaylistIndex();
-          if(i>=0&&i!==actual.indice){cargado=clave(actual)+":"+i;emitir(actual,i,player.getCurrentTime());}
+        if(ciclo!==sesion||!actual||!listo||pendiente())return;
+        const info=player.getVideoData?.()??{};
+        if(info.video_id&&info.video_id!==video())return;
+        if(e.data===1){
+          if(actual.pausa){player.pauseVideo();return;}
+          aviso.textContent="";sonando=video();
+          if(confirmado!==version()){
+            confirmado=version();
+            if(Math.abs(player.getCurrentTime()-posicion())>1.5)player.seekTo(posicion(),true);
+          }
+          if(info.title)titulo.textContent=info.title;
+          if(actual.tipo==="lista"&&info.title&&admin()&&actual.autor===estado.uid&&actual.titulos?.[actual.indice]!==info.title){
+            const rev=version(),nombre=info.title.slice(0,120);
+            cambiar(({actual:a})=>a?.revision===rev?{actual:{...a,titulos:{...a.titulos,[a.indice]:nombre}}}:null);
+          }
         }
-        if(e.data===0&&actual.tipo==="video"&&cola.length>1&&cola.some(x=>clave(x)===clave(actual)))siguiente(1);
+        if(e.data===0&&sonando===video()&&!actual.pausa&&admin()&&(!sala||actual.autor===estado.uid)){
+          sonando="";
+          if(actual.tipo==="lista"||cola.length>1)siguiente(1);
+          else emitir(null,0,0,false,version());
+        }
       }}});
 }
+// Las correcciones locales nunca publican otra selección en la sala.
+setInterval(()=>{
+  if(!sala||!actual||pendiente()||!listo||actual.pausa)return;
+  if(player.getPlayerState?.()===1){
+    const id=player.getVideoData?.().video_id;
+    if(id&&id!==video()){sincronizar(true);return;}
+    if(Math.abs(player.getCurrentTime()-posicion())>1.5)player.seekTo(posicion(),true);
+  }
+},3000);
 async function cambiar(fn){
   if(!admin())return;
   try{
     if(!sala){
       const cambios=fn({cola,actual});
+      if(!cambios)return false;
       if(cambios.cola){cola=personal=cambios.cola;guardar("musica",personal);}
       if("actual" in cambios){actual=cambios.actual;if(actual){const ahora=Date.now();actual.fecha={toMillis:()=>ahora};}sincronizar();}
       pintar();return true;
@@ -102,20 +162,40 @@ async function cambiar(fn){
     const ref=doc(db,"salas",sala,"musica","estado");
     await runTransaction(db,async tx=>{
       const datos=(await tx.get(ref)).data()??{cola:[],actual:null};
-      tx.set(ref,{...datos,...fn(datos)});
+      const cambios=fn(datos);
+      if(cambios)tx.set(ref,{...datos,...cambios});
     });
     return true;
   }catch(e){fallo(e);return false;}
 }
-function emitir(item,indice=0,segundos=0,pausa=false){
-  return cambiar(()=>({actual:item?{...item,autor:estado.uid,indice,segundos,pausa,fecha:serverTimestamp()}:null}));
+function emitir(item,indice=0,segundos=0,pausa=false,esperada){
+  const revision=crypto.randomUUID();
+  return cambiar(datos=>{
+    if(esperada!==undefined&&(datos.actual?.revision??"")!==esperada)return null;
+    return {actual:item?{...item,autor:estado.uid,indice,segundos,pausa,revision,fecha:serverTimestamp()}:null};
+  });
 }
 function siguiente(delta){
-  if(actual?.tipo==="lista"&&listo){
-    const n=player.getPlaylist()?.length;
-    if(n)return emitir(actual,(player.getPlaylistIndex()+delta+n)%n);
-  }
-  if(cola.length)emitir(cola[(cola.findIndex(x=>clave(x)===clave(actual))+delta+cola.length)%cola.length]);
+  if(!actual)return;
+  const n=actual.videos?.length;
+  if(n)return emitir(actual,(actual.indice+delta+n)%n,0,false,version());
+  if(cola.length)emitir(cola[(cola.findIndex(x=>clave(x)===clave(actual))+delta+cola.length)%cola.length],0,0,false,version());
+}
+function pintarCurso(){
+  enCurso.replaceChildren();
+  if(!actual)return;
+  const n=actual.videos?.length;
+  enCurso.append(h("strong",{},(actual.pausa?"En pausa · ":"Ahora suena · ")+(actual.titulos?.[actual.indice]||actual.nombre)));
+  if(!n)return;
+  const pistas=h("div",{class:"canciones"});
+  actual.videos.forEach((id,i)=>{
+    const nombre=actual.titulos?.[i]||id;
+    pistas.append(h("div",{class:"pista","aria-current":i===actual.indice?"true":"false"},
+      h("span",{},(i===actual.indice?"▶ ":"")+(i+1)+". "+nombre),
+      admin()?btn("Elegir",()=>emitir(actual,i,0,false,version())):null));
+  });
+  enCurso.append(h("small",{},actual.nombre+" · Pista "+(actual.indice+1)+" de "+n),pistas);
+  pistas.scrollTop=pistas.children[actual.indice]?.offsetTop-pistas.offsetTop||0;
 }
 function agregar(items){
   return cambiar(({cola})=>({cola:[...new Map([...cola,...items].map(x=>[clave(x),x])).values()]}));
@@ -123,17 +203,20 @@ function agregar(items){
 const formulario=h("form");
 const importar=btn("Compartir mis listas con esta sala",()=>agregar(personal));
 function pintar(){
+  pintarCurso();
   formulario.hidden=!admin();
   importar.hidden=!sala||!admin()||!personal.length;
   acciones.replaceChildren();
-  if(actual&&admin())acciones.append(btn("Anterior",()=>siguiente(-1)),
-    btn(actual.pausa?"Reanudar":"Pausar",()=>emitir(actual,actual.indice,actual.pausa?actual.segundos:listo?player.getCurrentTime():posicion(),!actual.pausa)),
+  if(actual&&admin()&&!pendiente())acciones.append(btn("Anterior",()=>siguiente(-1)),
+    btn(actual.pausa?"Reanudar":"Pausar",()=>emitir(actual,actual.indice,actual.pausa?actual.segundos:listo?player.getCurrentTime():posicion(),!actual.pausa,version())),
     btn("Siguiente",()=>siguiente(1)),btn("Detener",()=>emitir(null)));
+  if(pendiente()&&admin())acciones.append(btn("Reintentar",()=>emitir(actual)),btn("Detener",()=>emitir(null)));
   lista.replaceChildren(...cola.map(item=>h("div",{class:"pista"},
     h("span",{},(item.tipo==="lista"?"☷ ":"♪ ")+item.nombre),
     admin()?btn("Reproducir",()=>emitir(item)):null,
     admin()?btn("Quitar",()=>cambiar(datos=>({cola:datos.cola.filter(x=>clave(x)!==clave(item)),
       ...(datos.actual&&clave(datos.actual)===clave(item)?{actual:null}:{})}))):null)));
+  if(cola.length)lista.prepend(h("strong",{},sala?"Cola de la sala":"Mis canciones y listas"));
   if(sala&&personal.length){
     lista.append(h("strong",{},"Mis listas del menú · privadas"));
     for(const x of personal)lista.append(h("div",{class:"pista"},h("span",{},x.nombre),
@@ -168,19 +251,20 @@ export function iniciarMusica(){
   formulario.onsubmit=async e=>{
     e.preventDefault();
     try{
-      const item=interpretar(enlace.value,modo.value);
+      const origen=enlace.value;
+      const item=interpretar(origen,modo.value);
       const pista={...item,nombre:nombre.value.trim()||item.id};
       const destino=sala;
       enviar.disabled=true;
       mensaje.textContent="Guardando…";
       if(await agregar([pista]) && destino===sala){
-        formulario.reset();
+        if(enlace.value===origen)formulario.reset();
         mensaje.textContent="Guardado · "+pista.nombre;
       }
     }catch{mensaje.textContent="Pega un enlace completo de YouTube.";}finally{enviar.disabled=false;}
   };
-  sonido.append(btn("Escuchar",()=>{if(listo&&actual&&!actual.pausa)player.playVideo();else sincronizar(true);}));
-  controles.append(acciones,h("a",{href:"https://www.youtube.com/",target:"_blank",rel:"noopener noreferrer"},"Abrir YouTube ↗"),mensaje,lista,formulario,importar);
+  sonido.append(btn("Escuchar",()=>{sincronizar(true);}));
+  controles.append(acciones,enCurso,h("a",{href:"https://www.youtube.com/",target:"_blank",rel:"noopener noreferrer"},"Abrir YouTube ↗"),mensaje,lista,formulario,importar);
   panel.append(h("header",{},titulo,btn("×",()=>desplegar(false))),visor,aviso,sonido);
   document.body.append(panel);
   posicionarMini(panel);
@@ -201,7 +285,7 @@ export function conectarMusica(codigo){
     const datos=snap.data({serverTimestamps:"estimate"})??{};
     cola=datos.cola??[];
     const anterior=actual;actual=datos.actual??null;
-    if(JSON.stringify(anterior)!==JSON.stringify(actual))sincronizar();
+    if(anterior?.revision!==actual?.revision || anterior?.fecha?.toMillis?.()!==actual?.fecha?.toMillis?.() || !!anterior!==!!actual)sincronizar();
     pintar();
   },fallo);
   return ()=>{off();inicio();};

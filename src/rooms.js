@@ -174,7 +174,7 @@ export function escucharSala(codigo, cb, cbError) {
 }
 
 // Guarda la URL del fondo. Una URL vacía quita el fondo.
-export function cambiarFondo(codigo, url, general=false) {
+export function cambiarFondo(codigo, url, general=false, rect=null) {
   const limpia = String(url ?? "").trim();
   if (limpia && !limpia.startsWith("https://")) {
     throw new Error("La URL debe empezar con https://");
@@ -183,7 +183,8 @@ export function cambiarFondo(codigo, url, general=false) {
   if(general) return updateDoc(salaRef(codigo), {"config.fondoGeneral":limpia});
   return updateDoc(salaRef(codigo), {
     "config.fondoUrl": limpia,
-    "config.fondoRect": null
+    "config.fondoRect": limpia && rect && [rect.x,rect.y,rect.w,rect.h].every(Number.isFinite)
+      && rect.w>=50 && rect.w<=20000 && rect.h>0 ? {x:rect.x,y:rect.y,w:rect.w,h:rect.h} : null
   });
 }
 

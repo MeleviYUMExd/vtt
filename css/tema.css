@@ -340,3 +340,4 @@ dialog.fondos {width:min(94vw,40rem)}
 .atributos label,.atributos input { min-width:0; width:100%; display:block }
 .atributos .btn { margin-top:.5rem }
 .gestion td:has(.atributos) { min-width:22rem }
+.en-curso .pista[aria-current="true"] { color:var(--musgo); font-weight:bold }
