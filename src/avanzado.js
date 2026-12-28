@@ -39,16 +39,13 @@ function ventana(titulo,personal=false){
 export function editorAvanzado(){
   if(!estado.puedeAdministrar)return;
   const {d,aviso,tarea,codigo}=ventana("Editor avanzado");
-  const prob=boton("Editar probabilidades",editarProbabilidades);
-  prob.classList.add("primario","abrir-probabilidades");
-  d.querySelector("header").after(prob);
   const grupos={...CATEGORIAS,subrazas:"Subrazas",variantes:"Subhabilidades",stats:"Estadísticas"};
   const filtro=h("select",{"aria-label":"Categoría"},Object.entries(grupos).map(([k,v])=>new Option(v,k)));
   const buscar=h("input",{type:"search",placeholder:"Buscar por nombre"});
   const tabla=h("table"),cuerpo=h("tbody");
   let tipo="razas",categoria,stats,subs,orden=0,dir=1;
   const alta=boton("+ Añadir",()=>{buscar.value="";filtrar();fila({nombre:"",categoria},true);});
-  d.append(h("div",{class:"fila"},filtro,buscar,alta,boton("Actualizar",()=>cargar(filtro.value))),
+  d.append(h("div",{class:"fila"},filtro,buscar,alta,boton("Editar probabilidades",editarProbabilidades),boton("Actualizar",()=>cargar(filtro.value))),
     h("div",{class:"rejilla"},tabla),h("small",{},"Guarda cada fila marcada. Las variantes y evoluciones se escriben una por línea."));
   function filtrar(){
     for(const tr of cuerpo.rows)tr.hidden=!tr.cells[0].querySelector("input").value.toLowerCase().includes(buscar.value.toLowerCase());
