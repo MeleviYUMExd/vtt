@@ -21,6 +21,8 @@ test("Adaptador de sala y respaldo: cupo, dos editores, archivos, interrupción 
     const admitidos=await Promise.allSettled([rooms.admitir("ORIG",jugador),rooms.admitir("ORIG",tercero)]);
     assert.equal(admitidos.filter(x=>x.status==="fulfilled").length,1);
     assert.equal(datos.get("salas/ORIG").plazas.length,2);
+    const probabilidades={cantidad:{"1":50,"2":25,"3":10}};
+    datos.get("salas/ORIG").config.probabilidades=probabilidades;
     const fecha=serverTimestamp();
     const entrada={id:"pocion",nombre:"Poción",categoria:"objetos",subOpciones:[],descripcion:""};
     const raza={id:"elfo",nombre:"Elfo",categoria:"razas",subOpciones:["Bosque","Lunar"],descripcion:""};
@@ -62,6 +64,7 @@ test("Adaptador de sala y respaldo: cupo, dos editores, archivos, interrupción 
     assert.equal(datos.get("salas/COPI/personajes/ana").meta.duenoUid,null);
     assert.equal(datos.get("salas/COPI/tokens/t").duenoUid,"");
     assert.equal(datos.get("salas/COPI").config.turnosEnEspera,true);
+    assert.deepEqual(datos.get("salas/COPI").config.probabilidades,probabilidades);
     assert.ok(!datos.has("salas/COPI/jugadores/"+jugador));
     assert.deepEqual((await copia.exportarBase("COPI","razas")).entradas,[raza]);
     await rooms.cambiarCupo("ORIG",3);await rooms.admitir("ORIG",tercero);

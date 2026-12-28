@@ -1,3 +1,4 @@
+import {sectores,claveVariante,pesoValido} from "./ruleta-logica.js";
 import {misFondos,recordarFondo} from "./preferencias.js";
 import {h,traducirError} from "./utils.js";
 import {estado} from "./state.js";
@@ -43,7 +44,7 @@ export function editorAvanzado(){
   const tabla=h("table"),cuerpo=h("tbody");
   let tipo="razas",categoria,stats,subs,orden=0,dir=1;
   const alta=boton("+ Añadir",()=>{buscar.value="";filtrar();fila({nombre:"",categoria},true);});
-  d.append(h("div",{class:"fila"},filtro,buscar,alta,boton("Actualizar",()=>cargar(filtro.value))),
+  d.append(h("div",{class:"fila"},filtro,buscar,alta,boton("Editar probabilidades",editarProbabilidades),boton("Actualizar",()=>cargar(filtro.value))),
     h("div",{class:"rejilla"},tabla),h("small",{},"Guarda cada fila marcada. Las variantes y evoluciones se escriben una por línea."));
   function filtrar(){
     for(const tr of cuerpo.rows)tr.hidden=!tr.cells[0].querySelector("input").value.toLowerCase().includes(buscar.value.toLowerCase());
@@ -169,9 +170,78 @@ export function fondos(compartido=false){
     }));
     subir.classList.add("primario");
     d.append(h("section",{},h("h3",{},titulo),
+      campo==="fondoUrl"?h("small",{},"Doble clic en el mapa para moverlo. Arrastra una esquina para cambiar el tamaño. Esc para terminar."):null,
       h("div",{class:"fila"},subir,boton("Restablecer",tarea(()=>aplicar("")))),
       !compartido && estado.configSala?.[campo] ? boton("Usar el de esta sala en todas",tarea(()=>aplicar(estado.configSala[campo]))) : null,
       imagen,h("details",{},h("summary",{},"Usar enlace"),url,
         boton("Aplicar URL",tarea(()=>{if(!url.value.trim())throw Error("Escribe una URL.");return aplicar(url.value);})))));
   }
+}
+
+function editarProbabilidades(){
+  const {d,aviso,tarea,codigo}=ventana("Editar probabilidades");
+  const grupos=new Map();
+  for(const cat of ["razas","habilidades"]){
+    const lista=entradasDe(cat);
+    grupos.set(cat,{titulo:CATEGORIAS[cat],opciones:lista});
+    for(const e of lista){
+      if(!e.subOpciones?.length)continue;
+      grupos.set("sub_"+e.id,{
+        titulo:(cat==="razas"?"Subrazas de ":"Subhabilidades de ")+e.nombre,
+        opciones:e.subOpciones.map(nombre=>({nombre,id:claveVariante(nombre)}))
+      });
+    }
+  }
+  grupos.set("cantidad",{titulo:"Cantidad de habilidades",opciones:["1","2","3"].map(id=>({nombre:id,id}))});
+  const selector=h("select",{"aria-label":"Ruleta"},Array.from(grupos,([k,g])=>new Option(g.titulo,k)));
+  const cuerpo=h("tbody"), resumen=h("p",{"aria-live":"polite"});
+  let grupo,filas;
+  const guardar=boton("Guardar probabilidades",tarea(async()=>{
+    const valores=Object.fromEntries(filas.map(f=>[f.id,f.input.valueAsNumber]));
+    const ref=doc(db,"salas",codigo);
+    await runTransaction(db,async tx=>{
+      const sala=await tx.get(ref);
+      const tablas={...sala.data().config.probabilidades};
+      if(Object.values(valores).every(v=>v===1))delete tablas[grupo];
+      else tablas[grupo]=valores;
+      tx.update(ref,{"config.probabilidades":tablas});
+    });
+    cuerpo.classList.remove("pendiente");
+  }));
+  function calcular(cambio=true){
+    if(cambio){cuerpo.classList.add("pendiente");aviso.textContent="";}
+    const pesos=filas.map(f=>f.input.valueAsNumber);
+    const total=pesos.reduce((a,b)=>a+b,0);
+    guardar.disabled=!pesos.every(pesoValido)||!(total>0);
+    const arcos=sectores(pesos.length,pesos);
+    filas.forEach((f,i)=>{
+      const p=guardar.disabled?0:arcos[i].ancho*100;
+      f.barra.value=p;
+      f.texto.textContent=guardar.disabled?"—":p>0&&p<0.01?"<0,01 %":p.toLocaleString("es-PE",{maximumFractionDigits:2})+" %";
+    });
+    resumen.textContent=!filas.length?"Añade opciones en Datos.":guardar.disabled?
+      "Usa valores de 0 a 1 000 000 y deja al menos uno positivo.":
+      "Total de pesos: "+Number(total.toFixed(6))+" · Se reparten proporcionalmente hasta el 100 %.";
+  }
+  function cargar(){
+    if(cuerpo.classList.contains("pendiente")&&!confirm("¿Descartar cambios pendientes?")){selector.value=grupo;return;}
+    grupo=selector.value;
+    cuerpo.classList.remove("pendiente");
+    cuerpo.replaceChildren();
+    aviso.textContent="";
+    const pesos=estado.configSala?.probabilidades?.[grupo]??{};
+    filas=grupos.get(grupo).opciones.map(({id,nombre})=>{
+      const input=h("input",{type:"number",min:0,max:1000000,step:"any",value:pesos[id]??1,"aria-label":"Peso de "+nombre,oninput:()=>calcular()});
+      const barra=h("progress",{max:100,"aria-hidden":"true"}), texto=h("span");
+      cuerpo.append(h("tr",{},h("td",{},nombre),h("td",{},input),h("td",{},barra," ",texto)));
+      return {id,input,barra,texto};
+    });
+    calcular(false);
+  }
+  selector.onchange=cargar;
+  const igualar=boton("Igualar",()=>{for(const f of filas)f.input.value=1;calcular();});
+  d.append(selector,h("small",{},"Un peso de 0 excluye la opción. Las opciones nuevas empiezan con 1."),
+    h("div",{class:"rejilla"},h("table",{},h("thead",{},h("tr",{},["Opción","Peso","Probabilidad real"].map(t=>h("th",{},t)))),cuerpo)),
+    resumen,h("div",{class:"fila"},igualar,guardar));
+  cargar();
 }

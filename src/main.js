@@ -1,4 +1,4 @@
-import {misFondos,fondosVisibles} from "./preferencias.js";
+import {misFondos,fondosVisibles,recordarFondo} from "./preferencias.js";
 import {iniciarMusica, conectarMusica} from "./playlist.js";
 import {editorAvanzado,fondos} from "./avanzado.js";
 import { asegurarSesion } from "./firebase.js";
@@ -223,7 +223,7 @@ $("#btn-espera-salir").addEventListener("click", salir);
 /* ---------- JUEGO ---------- */
 function aplicarFondos(){
   const config=fondosVisibles(estado.configSala??{});
-  permitirEdicion(estado.puedeAdministrar&&!misFondos().fondoUrl);
+  permitirEdicion(estado.puedeAdministrar || !!misFondos().fondoUrl);
   const fondo = config.fondoGeneral;
   const juego = $("#vista-juego");
   juego.classList.toggle("personalizado",!!fondo);
@@ -393,7 +393,9 @@ iniciarRuleta();
 iniciarDatos(document.querySelector(".tablero"));
 agregarRedesLogin();
 iniciarMusica();
-alSoltarFondo((r) => accion(() => salas.guardarFondoRect(estado.codigo, r)));
+alSoltarFondo((r) => accion(() => misFondos().fondoUrl
+  ? recordarFondo("fondoRect", r)
+  : salas.guardarFondoRect(estado.codigo, r)));
 onTokenSoltado((id, r) => actualizarToken(estado.codigo, id, r).catch(e => {
   descartarArrastre(id); toast(traducirError(e), "error");
 }));

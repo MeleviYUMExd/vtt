@@ -1,22 +1,31 @@
 // src/sorteo-logica.js
-import { indiceAleatorio, valorDado, disponibles } from "./ruleta-logica.js";
+import { sectores, pesoValido, claveVariante, valorDado, disponibles } from "./ruleta-logica.js";
 
 import { STATS, ETIQUETAS, referenciaRaza, aplicarEstadisticas, idsBasicas, habilidadDe } from "./razas.js";
 export { STATS };
 
+async function girar(deps, grupo, titulo, nombres, claves) {
+  const tabla = grupo === "spawn" ? null : deps.probabilidades?.[grupo];
+  const pesos = claves.map(k => pesoValido(tabla?.[k]) ? tabla[k] : 1);
+  if (!pesos.some(p => p > 0)) return -1;
+  const azar = Math.min(1 - Number.EPSILON, (deps.rng ?? Math.random)());
+  const idx = sectores(nombres.length, pesos).findIndex(s => azar < s.fin);
+  await deps.girar(titulo, nombres, idx, tabla ? pesos : undefined);
+  return idx;
+}
+
 export async function sortearEntrada(deps, cat, titulo) {
   const lista = deps.entradas(cat);
   if (!lista.length) return null;
-  const idx = indiceAleatorio(lista.length, deps.rng);
-  await deps.girar(titulo, lista.map((e) => e.nombre), idx);
-  return lista[idx];
+  const idx = await girar(deps, cat, titulo, lista.map(e=>e.nombre), lista.map(e=>e.id));
+  return lista[idx] ?? null;
 }
 
 export async function sortearHabilidad(deps, excluirIds, titulo) {
   const disp = disponibles(deps.entradas("habilidades"), excluirIds);
   if (!disp.length) return null;
-  const idx = indiceAleatorio(disp.length, deps.rng);
-  await deps.girar(titulo, disp.map((e) => e.nombre), idx);
+  const idx = await girar(deps, "habilidades", titulo, disp.map(e=>e.nombre), disp.map(e=>e.id));
+  if (idx < 0) return null;
 
   const hab = disp[idx];
   const variante = await sortearVariante(deps, hab);
@@ -27,8 +36,8 @@ async function sortearVariante(deps, entrada) {
   const opciones = entrada.subOpciones ?? [];
   if (!opciones.length) return null;
   await deps.pausa(1200);
-  const indice = indiceAleatorio(opciones.length, deps.rng);
-  await deps.girar(entrada.nombre + ": ¿cuál te toca?", opciones, indice);
+  const indice = await girar(deps, "sub_"+entrada.id, entrada.nombre + ": ¿cuál te toca?", opciones, opciones.map(claveVariante));
+  if (indice < 0) throw Error("Revisa las probabilidades de " + entrada.nombre);
   return opciones[indice];
 }
 
@@ -68,9 +77,10 @@ export async function prepararHabilidades(deps, nombre, raza, manuales) {
     }
   } else {
     await deps.pausa(800);
-    const indice = indiceAleatorio(3, deps.rng);
+    const cantidades = ["1","2","3"];
     const titulo = usadas.length ? "¿Cuántas habilidades más tendrá " : "¿Cuántas habilidades tendrá ";
-    await deps.girar(titulo + nombre + "?", ["1", "2", "3"], indice);
+    const indice = await girar(deps, "cantidad", titulo + nombre + "?", cantidades, cantidades);
+    if (indice < 0) throw Error("Revisa las probabilidades de cantidad de habilidades.");
     habilidadesMax = indice + 1;
     for (let i = 0; i < habilidadesMax; i++) {
       await deps.pausa(1000);

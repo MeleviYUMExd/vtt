@@ -1,7 +1,7 @@
 // Ruletas y dados animados compartidos por toda la mesa.
 import { db, doc, setDoc, onSnapshot, serverTimestamp } from "./firebase.js";
 import { h } from "./utils.js";
-import { rotacionFinal } from "./ruleta-logica.js";
+import { rotacionFinal, sectores } from "./ruleta-logica.js";
 
 const DURACION = 4500;
 const DURACION_DADOS = 1700;
@@ -83,11 +83,12 @@ function enviar(base) {
   });
 }
 
-export function girarRuleta(titulo, opciones, idx) {
+export function girarRuleta(titulo, opciones, idx, pesos) {
   return enviar({
     tipo: "ruleta",
     titulo: String(titulo).slice(0, 80),
     opciones: opciones.map((o) => String(o).slice(0, 40)),
+    ...(pesos ? {pesos} : {}),
     resultado: idx
   });
 }
@@ -149,15 +150,17 @@ function recortar(s, n) {
   return s.length > n ? s.slice(0, n - 1) + "…" : s;
 }
 
-function dibujarRueda(opciones, rot) {
+function dibujarRueda(opciones, rot, arcos) {
   const W = canvas.width, c = W / 2, R = c - 8;
-  const n = opciones.length, paso = DOS_PI / n;
+  const n = opciones.length;
   ctx.clearRect(0, 0, W, W);
   ctx.save();
   ctx.translate(c, c);
   ctx.rotate(rot);
   for (let i = 0; i < n; i++) {
-    const ini = -Math.PI / 2 + i * paso;
+    const paso = DOS_PI * arcos[i].ancho;
+    if (!paso) continue;
+    const ini = -Math.PI / 2 + DOS_PI * arcos[i].inicio;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, R, ini, ini + paso);
@@ -173,7 +176,7 @@ function dibujarRueda(opciones, rot) {
     ctx.textAlign = "right";
     ctx.fillStyle = "#fff";
     ctx.font = `bold ${n > 14 ? 11 : 16}px "Almendra", serif`;
-    ctx.fillText(recortar(opciones[i], 16), R - 16, 5);
+    if (paso * R > 14) ctx.fillText(recortar(opciones[i], 16), R - 16, 5, Math.min(R-42, R-12/paso));
     ctx.restore();
   }
   ctx.restore();
@@ -192,20 +195,21 @@ function animarRuleta(data) {
   escena.hidden = false;
   const n = data.opciones.length;
   if (!n) return terminar(data, "");
+  const arcos = sectores(n, data.pesos);
 
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    rotActual = rotacionFinal(n,data.resultado,0,0);
-    dibujarRueda(data.opciones,rotActual);
+    rotActual = rotacionFinal(n,data.resultado,0,0,0,arcos);
+    dibujarRueda(data.opciones,rotActual,arcos);
     return terminar(data,"Resultado: "+data.opciones[data.resultado]);
   }
   const desde = rotActual % DOS_PI;
-  const hasta = rotacionFinal(n, data.resultado, desde, 5, (Math.random() - 0.5) * 0.6);
+  const hasta = rotacionFinal(n, data.resultado, desde, 5, (Math.random() - 0.5) * 0.6, arcos);
   const t0 = performance.now();
   const paso = (t) => {
     const k = Math.min(1, (t - t0) / DURACION);
     const suave = 1 - Math.pow(1 - k, 3);
     rotActual = desde + (hasta - desde) * suave;
-    dibujarRueda(data.opciones, rotActual);
+    dibujarRueda(data.opciones, rotActual, arcos);
     if (k < 1) rafId = requestAnimationFrame(paso);
     else terminar(data, "Resultado: " + data.opciones[data.resultado]);
   };

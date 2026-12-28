@@ -5,6 +5,7 @@ import { elegirRaza as elegir, prepararHabilidades as preparar, tirarEstadistica
 import { valorDado } from "./ruleta-logica.js";
 
 const deps = {
+  get probabilidades(){ return estado.configSala?.probabilidades ?? {}; },
   entradas: entradasDe,
   girar: girarRuleta,
   dados: lanzarDados,

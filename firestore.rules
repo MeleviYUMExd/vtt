@@ -83,11 +83,12 @@ service cloud.firestore {
     }
 
     function ruletaValida(d, uid) {
-      return d.keys().hasOnly(['id','tipo','titulo','opciones','resultado','caras','valores','etiquetas','giradaPor','nombreGirador','ts'])
+      return d.keys().hasOnly(['id','tipo','titulo','opciones','resultado','caras','valores','etiquetas','pesos','giradaPor','nombreGirador','ts'])
         && d.id is string && d.id.size() <= 60
         && d.tipo in ['ruleta','dados']
         && d.titulo is string && d.titulo.size() <= 80
         && d.opciones is list && d.opciones.size() <= 60
+        && (!('pesos' in d) || (d.tipo == 'ruleta' && d.pesos is list && d.pesos.size() == d.opciones.size()))
         && d.resultado is number
         && (d.tipo == 'dados' || (d.opciones.size() >= 1 && d.resultado >= 0 && d.resultado < d.opciones.size()))
         && d.valores is list && d.valores.size() <= 8

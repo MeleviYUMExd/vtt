@@ -119,6 +119,7 @@ export async function restaurarPartida(c,p,uid,nombre,aviso) {
       for(let i=inicio;i<fin;i++) tx.set(...ops[i]);
       if (fin===ops.length) {
         tx.update(salaRef(c),{config:{admision:"manual",cupo:p.config.cupo ?? 8,
+          probabilidades:p.config.probabilidades ?? {},
           paisajeUrl:p.config.paisajeUrl ?? "", fondoGeneral:p.config.fondoGeneral ?? "", fondoUrl:p.config.fondoUrl ?? "",fondoRect:p.config.fondoRect ?? null,
           turnosEnEspera:!!p.turnos,importando:false,huella:hash}});
       } else tx.update(salaRef(c),{"config.avance":fin});

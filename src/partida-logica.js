@@ -1,3 +1,4 @@
+import { pesoValido } from "./ruleta-logica.js";
 import { STATS, TOPE, limiteVida, reglasRaza, basicasValidas, capacidad } from "./razas.js";
 import { exigir, validarBase, idValido, entero, texto, objeto } from "./formatos.js";
 import { inventarioActual } from "./ficha-logica.js";
@@ -28,6 +29,11 @@ export function validarPartida(p) {
   exigir(!p.config.fondoUrl || url(p.config.fondoUrl), "URL de fondo inválida.");
   exigir(!p.config.fondoGeneral || url(p.config.fondoGeneral),"Fondo general inválido.");
   exigir(!p.config.paisajeUrl || url(p.config.paisajeUrl),"Paisaje inválido.");
+  const tablas=p.config.probabilidades ?? {};
+  exigir(objeto(tablas) && Object.entries(tablas).every(([grupo,pesos])=>
+    (["razas","habilidades","cantidad"].includes(grupo)||grupo.startsWith("sub_")) &&
+    objeto(pesos) && Object.values(pesos).every(pesoValido) && Object.values(pesos).some(p=>p>0)
+  ),"Probabilidades inválidas.");
   const rect = p.config.fondoRect;
   exigir(rect == null || (objeto(rect) && [rect.x,rect.y,rect.w,rect.h].every(Number.isFinite) && rect.w>0 && rect.h>0), "Rectángulo de fondo inválido.");
   exigir(entero(p.config.cupo ?? 8,1,100), "Cupo inválido.");
@@ -90,6 +96,7 @@ export function prepararPartida(sala, datos) {
   for (const j of datos.jugadores) registrar(j.id,j);
   for (const j of datos.archivoJugadores) registrar("hist:" + j.id,j);
   const config = {admision:"manual", cupo:sala.config.cupo ?? Math.max(8,datos.jugadores.filter(j=>["activo","pausa"].includes(j.estado)).length),
+    probabilidades:sala.config.probabilidades ?? {},
     paisajeUrl:sala.config.paisajeUrl ?? "", fondoGeneral:sala.config.fondoGeneral ?? "", fondoUrl:sala.config.fondoUrl ?? "", fondoRect:sala.config.fondoRect ?? null};
   const compendio = datos.compendio.map(e=>({...validarBase([e])[0], autor:alias(e.autorArchivo || e.creadoPor), creadoEn: e.creadoEn ? fechaPortable(e.creadoEn) : null}));
   const personajes = datos.personajes.map(({id,nombre,stats,vidaActual,magiaActual,raza,spawn,habilidadesMax,habilidadesExtra,habilidades,inventario,estado,meta})=>({

@@ -116,7 +116,7 @@ export function centroVista() {
 export function centrarVista() {
   if (!ancho || !alto) return;
   const rect = fondoRect || LIMITES_MAPA;
-  cam.zoom = Math.max(0.2, Math.min(ancho / rect.w, alto / rect.h, 4));
+  cam.zoom = Math.max(0.2, Math.min((ancho - 48) / rect.w, (alto - 48) / rect.h, 4));
   cam.x = rect.x + rect.w / 2 - ancho / 2 / cam.zoom;
   cam.y = rect.y + rect.h / 2 - alto / 2 / cam.zoom;
   limitarCamaraAlMapa(cam, ancho, alto, LIMITES_MAPA);
@@ -207,7 +207,7 @@ export function ponerFondo(url) {
       fondoRect = rectRemoto ?? rectPorDefecto(img);
       if (!fondoInicializado && !movimientoUsuario) {
         const rect = fondoRect;
-        cam.zoom = Math.max(0.2, Math.min(ancho / rect.w, alto / rect.h, 4));
+        cam.zoom = Math.max(0.2, Math.min((ancho - 48) / rect.w, (alto - 48) / rect.h, 4));
         cam.x = rect.x + rect.w / 2 - ancho / 2 / cam.zoom;
         cam.y = rect.y + rect.h / 2 - alto / 2 / cam.zoom;
         limitarCamaraAlMapa(cam, ancho, alto, LIMITES_MAPA);
