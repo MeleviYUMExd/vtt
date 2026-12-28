@@ -1,5 +1,5 @@
 import {fondosVisibles} from "./preferencias.js?v=mapasala";
-import {iniciarMusica, conectarMusica} from "./playlist.js?v=salasync";
+import {iniciarMusica, conectarMusica} from "./playlist.js?v=cola1";
 import {editorAvanzado,fondos} from "./avanzado.js?v=mapasala";
 import { asegurarSesion } from "./firebase.js";
 import { escucharPersonajes } from "./characters.js";

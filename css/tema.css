@@ -341,3 +341,6 @@ dialog.fondos {width:min(94vw,40rem)}
 .atributos .btn { margin-top:.5rem }
 .gestion td:has(.atributos) { min-width:22rem }
 .en-curso .pista[aria-current="true"] { color:var(--musgo); font-weight:bold }
+.orden-cola {display:flex;flex-wrap:wrap;gap:.35rem;flex-basis:100%}
+.entrada-cola[aria-current="true"] span,.sigue-cola {color:var(--musgo)}
+.sigue-cola {display:block;margin:.3rem 0}

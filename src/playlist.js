@@ -1,3 +1,4 @@
+import {clave,destino,moverEnCola,indiceInicial} from "./cola.js";
 import {posicionarMini} from "./mover-playlist.js";
 import {db,doc,runTransaction,onSnapshot,serverTimestamp} from "./firebase.js";
 import {estado} from "./state.js";
@@ -18,7 +19,7 @@ function fallo(e){
 const aviso=h("small",{role:"status"});
 const lista=h("div",{class:"canciones"});
 const admin=()=>!sala||estado.puedeAdministrar;
-const clave=x=>x.tipo+":"+x.id;
+
 const volumen=h("input",{type:"range",min:0,max:100,value:leer("volumen",55),"aria-label":"Volumen individual"});
 let mudo=leer("mudo",false);
 const silencio=btn("",()=>{mudo=!mudo;guardar("mudo",mudo);audio();});
@@ -90,7 +91,7 @@ function sincronizar(forzar=false){
       if(ciclo!==sesion||resolviendo!==rev||!pendiente())return;
       const videos=player.getPlaylist?.()?.filter(id=>/^[a-zA-Z0-9_-]{11}$/.test(id));
       if(videos?.length){
-        const indice=Math.min(actual.indice||0,videos.length-1);
+        const indice=indiceInicial(actual.indice,videos.length);
         emitir({...actual,videos},indice,0,actual.pausa,version());
       }else if(++intentos<60)espera=setTimeout(consultar,250);
       else aviso.textContent="No se pudo abrir la lista. Prueba una lista pública o usa Solo esta canción.";
@@ -99,7 +100,7 @@ function sincronizar(forzar=false){
     return;
   }
   const tiempo=posicion(), id=video();
-  if(cargado!==id||forzar&&player.getVideoData?.().video_id!==id){
+  if(cargado!==id||player.getPlayerState?.()===0||forzar&&player.getVideoData?.().video_id!==id){
     cargado=id;sonando="";aviso.textContent="";
     player[actual.pausa?"cueVideoById":"loadVideoById"]({videoId:id,startSeconds:tiempo});
   }else{
@@ -135,8 +136,7 @@ function crearPlayer(){
         }
         if(e.data===0&&sonando===video()&&!actual.pausa&&admin()&&(!sala||actual.autor===estado.uid)){
           sonando="";
-          if(actual.tipo==="lista"||cola.length>1)siguiente(1);
-          else emitir(null,0,0,false,version());
+          siguiente(1,true);
         }
       }}});
 }
@@ -149,8 +149,15 @@ setInterval(()=>{
     if(Math.abs(player.getCurrentTime()-posicion())>1.5)player.seekTo(posicion(),true);
   }
 },3000);
-async function cambiar(fn){
-  if(!admin())return;
+// Procesar los controles del mismo navegador en orden, incluso con latencia.
+let orden=Promise.resolve(),conexion=0;
+function cambiar(fn){
+  const turno=conexion;
+  orden=orden.then(()=>turno===conexion?guardarCambio(fn):false);
+  return orden;
+}
+async function guardarCambio(fn){
+  if(!admin())return false;
   try{
     if(!sala){
       const cambios=fn({cola,actual});
@@ -159,9 +166,11 @@ async function cambiar(fn){
       if("actual" in cambios){actual=cambios.actual;if(actual){const ahora=Date.now();actual.fecha={toMillis:()=>ahora};}sincronizar();}
       pintar();return true;
     }
-    const ref=doc(db,"salas",sala,"musica","estado");
+    const codigo=sala,turno=conexion;
+    const ref=doc(db,"salas",codigo,"musica","estado");
     await runTransaction(db,async tx=>{
       const datos=(await tx.get(ref)).data()??{cola:[],actual:null};
+      if(turno!==conexion||sala!==codigo||!estado.puedeAdministrar)return;
       const cambios=fn(datos);
       if(cambios)tx.set(ref,{...datos,...cambios});
     });
@@ -175,11 +184,44 @@ function emitir(item,indice=0,segundos=0,pausa=false,esperada){
     return {actual:item?{...item,autor:estado.uid,indice,segundos,pausa,revision,fecha:serverTimestamp()}:null};
   });
 }
-function siguiente(delta){
-  if(!actual)return;
-  const n=actual.videos?.length;
-  if(n)return emitir(actual,(actual.indice+delta+n)%n,0,false,version());
-  if(cola.length)emitir(cola[(cola.findIndex(x=>clave(x)===clave(actual))+delta+cola.length)%cola.length],0,0,false,version());
+function siguiente(delta,automatico=false){
+  if(!actual||!admin())return;
+  const previa=version(),revision=crypto.randomUUID();
+  return cambiar(datos=>{
+    const a=datos.actual;
+    if(!a||automatico&&((a.revision??"")!==previa||a.pausa))return null;
+    const paso=destino(datos.cola??[],a,delta);
+    if(!paso)return automatico?{actual:null}:null;
+    return {actual:{...paso.item,autor:estado.uid,indice:paso.indice,segundos:0,
+      pausa:!!a.pausa,revision,fecha:serverTimestamp()}};
+  });
+}
+function navegar(texto,delta){
+  const control=btn(texto,()=>siguiente(delta));
+  control.disabled=!destino(cola,actual,delta);
+  return control;
+}
+function filaCola(item,i){
+  const activa=actual&&clave(actual)===clave(item);
+  const fila=h("div",{class:"pista entrada-cola","aria-current":activa?"true":"false"},
+    h("span",{},(activa?"▶ ":"")+(i+1)+". "+(item.tipo==="lista"?"☷ ":"♪ ")+item.nombre));
+  if(!admin())return fila;
+  const mover=delta=>cambiar(datos=>({cola:moverEnCola(datos.cola,item,delta)}));
+  const arriba=btn("↑",()=>mover(-1)),abajo=btn("↓",()=>mover(1));
+  arriba.disabled=i===0;abajo.disabled=i===cola.length-1;
+  arriba.setAttribute("aria-label","Subir "+item.nombre);
+  abajo.setAttribute("aria-label","Bajar "+item.nombre);
+  const coincide=x=>x&&clave(x)===clave(item);
+  const editar=btn("Renombrar",()=>{
+    const nombre=prompt("Título de la canción o lista",item.nombre)?.trim().slice(0,60);
+    if(!nombre||nombre===item.nombre)return;
+    cambiar(datos=>({cola:datos.cola.map(x=>coincide(x)?{...x,nombre}:x),
+      ...(coincide(datos.actual)?{actual:{...datos.actual,nombre}}:{})}));
+  });
+  const quitar=btn("Quitar",()=>cambiar(datos=>({cola:datos.cola.filter(x=>!coincide(x)),
+    ...(coincide(datos.actual)?{actual:null}:{})})));
+  fila.append(btn("Reproducir",()=>emitir(item)),h("div",{class:"orden-cola"},arriba,abajo,editar,quitar));
+  return fila;
 }
 function pintarCurso(){
   enCurso.replaceChildren();
@@ -207,23 +249,29 @@ function pintar(){
   formulario.hidden=!admin();
   importar.hidden=!sala||!admin()||!personal.length;
   acciones.replaceChildren();
-  if(actual&&admin()&&!pendiente())acciones.append(btn("Anterior",()=>siguiente(-1)),
+  if(!actual&&admin()&&cola.length)acciones.append(btn("Iniciar cola",()=>emitir(cola[0])));
+  if(actual&&admin()&&!pendiente())acciones.append(navegar("Anterior",-1),
     btn(actual.pausa?"Reanudar":"Pausar",()=>emitir(actual,actual.indice,actual.pausa?actual.segundos:listo?player.getCurrentTime():posicion(),!actual.pausa,version())),
-    btn("Siguiente",()=>siguiente(1)),btn("Detener",()=>emitir(null)));
-  if(pendiente()&&admin())acciones.append(btn("Reintentar",()=>emitir(actual)),btn("Detener",()=>emitir(null)));
-  lista.replaceChildren(...cola.map(item=>h("div",{class:"pista"},
-    h("span",{},(item.tipo==="lista"?"☷ ":"♪ ")+item.nombre),
-    admin()?btn("Reproducir",()=>emitir(item)):null,
-    admin()?btn("Quitar",()=>cambiar(datos=>({cola:datos.cola.filter(x=>clave(x)!==clave(item)),
-      ...(datos.actual&&clave(datos.actual)===clave(item)?{actual:null}:{})}))):null)));
-  if(cola.length)lista.prepend(h("strong",{},sala?"Cola de la sala":"Mis canciones y listas"));
+    navegar("Siguiente",1),btn("Detener",()=>emitir(null)));
+  if(pendiente()&&admin())acciones.append(navegar("Anterior",-1),btn("Reintentar",()=>emitir(actual)),navegar("Siguiente",1),btn("Detener",()=>emitir(null)));
+  lista.replaceChildren(...cola.map(filaCola));
+  if(sala){
+    const paso=pendiente()?null:destino(cola,actual,1);
+    const proxima=paso?.item;
+    const nombre=proxima?.titulos?.[paso.indice]??(proxima?.videos?
+      proxima.nombre+" · Pista "+(paso.indice+1):proxima?.nombre);
+    lista.prepend(h("strong",{},"Cola de la sala · "+cola.length),
+      h("small",{class:"sigue-cola"},nombre?(actual?"A continuación · ":"Primera en la cola · ")+nombre:
+        pendiente()?"Cargando lista…":"Sin canciones pendientes"),
+      admin()?null:h("small",{},"Solo el Loremaster y el Sub-Loremaster pueden editar la cola."));
+  }else if(cola.length)lista.prepend(h("strong",{},"Mis canciones y listas"));
   if(sala&&personal.length){
     lista.append(h("strong",{},"Mis listas del menú · privadas"));
     for(const x of personal)lista.append(h("div",{class:"pista"},h("span",{},x.nombre),
       admin()?btn("Reproducir en sala",()=>emitir(x)):null,
       h("a",{target:"_blank",rel:"noopener noreferrer",href:"https://www.youtube.com/"+(x.tipo==="lista"?"playlist?list=":"watch?v=")+encodeURIComponent(x.id)},"YouTube ↗")));
   }
-  if(!cola.length&&!personal.length)lista.append(h("small",{},admin()?"Añade canciones o listas de YouTube.":"Esperando la selección del Loremaster."));
+  if(!cola.length&&!personal.length&&admin())lista.append(h("small",{},admin()?"Añade canciones o listas de YouTube.":"Esperando la selección del Loremaster."));
 }
 export function iniciarMusica(){
   const nombres=["Sir.Boncrack","Guillermina","Koissteton","Cedrick Luke"];
@@ -274,10 +322,12 @@ export function iniciarMusica(){
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&abierto)desplegar(false);});
 }
 function inicio(){
+  conexion++;
   mensaje.textContent="";sala=null;actual=null;cola=personal;abierto=false;
   $("#musica-inicio").append(controles);sincronizar();controles.hidden=false;pintar();
 }
 export function conectarMusica(codigo){
+  conexion++;
   mensaje.textContent="Conectando con la sala…";sala=codigo;actual=null;cola=[];abierto=false;panel.append(controles);sincronizar();pintar();
   const off=onSnapshot(doc(db,"salas",codigo,"musica","estado"),snap=>{
     if(sala!==codigo)return;
